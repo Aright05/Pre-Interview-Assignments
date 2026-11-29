@@ -1,0 +1,432 @@
+# Multilingual Agricultural Vocabularies & Taxonomy Patterns
+# Covers Hindi (Devanagari), Gujarati, Marathi (Devanagari), Roman Indic, and English.
+# Supports stem matching and regional inflections.
+
+crops:
+  wheat:
+    canonical: "wheat"
+    stems:
+      devanagari: ["गेहूं", "गेहुं", "गेहूँ", "गहू", "गव्ह"]
+      gujarati: ["ઘઉં"]
+      roman: ["gehu", "gehun", "gehoon", "ghau", "gahu", "gahv"]
+    exact_aliases:
+      - "wheat"
+      - "gwheat"
+
+  rice:
+    canonical: "rice"
+    stems:
+      devanagari: ["धान", "चावल", "भात", "तांदूळ", "तांदुळ"]
+      gujarati: ["ડાંગર", "ચોખા"]
+      roman: ["rice", "paddy", "dhan", "dhaan", "bhat", "tandul", "chawal", "dangar", "dhan-2"]
+    exact_aliases: []
+
+  cotton:
+    canonical: "cotton"
+    stems:
+      devanagari: ["कपास", "कापूस", "कापस"]
+      gujarati: ["કપાસ"]
+      roman: ["cotton", "kapas", "kapaas", "kapus", "rooi", "rui"]
+    exact_aliases: []
+
+  mustard:
+    canonical: "mustard"
+    stems:
+      devanagari: ["सरसों", "सरसो", "राई", "राय", "मोहरी", "तोड़िया"]
+      gujarati: ["રાઈ", "સરસવ"]
+      roman: ["mustard", "sarson", "sarso", "rai", "rayo", "raai", "mohari", "toria"]
+    exact_aliases: []
+
+  potato:
+    canonical: "potato"
+    stems:
+      devanagari: ["आलू", "आलु", "बटाटा", "बटाट"]
+      gujarati: ["બટાકા", "બટાટા", "બટેટા"]
+      roman: ["potato", "aloo", "aalu", "alu", "batata", "batate", "bataka"]
+    exact_aliases: []
+
+  tomato:
+    canonical: "tomato"
+    stems:
+      devanagari: ["टमाटर", "टोमॅटो", "टोमेटो"]
+      gujarati: ["ટમેટા", "ટામેટા", "ટમેટું", "ટામેટુ"]
+      roman: ["tomato", "tamatar", "tometo", "tamato", "tameta", "tamata"]
+    exact_aliases: []
+
+  onion:
+    canonical: "onion"
+    stems:
+      devanagari: ["प्याज", "कांदा", "कांद"]
+      gujarati: ["ડુંગળી", "ડુંગળ"]
+      roman: ["onion", "pyaz", "pyaaj", "kanda", "dungri", "dungli"]
+    exact_aliases: []
+
+  chilli:
+    canonical: "chilli"
+    stems:
+      devanagari: ["मिर्च", "मिर्ची", "मिरची", "शिमला मिर्च"]
+      gujarati: ["મરચા", "મરચું", "કેપ્સિકમ"]
+      roman: ["chilli", "chillies", "mirch", "mirchi", "marcha", "marche", "shimala mirch", "shimla mirch", "capsicum"]
+    exact_aliases: []
+
+  brinjal:
+    canonical: "brinjal"
+    stems:
+      devanagari: ["बैंगन", "वांगी", "वांगे"]
+      gujarati: ["રીંગણ", "રીંગણા"]
+      roman: ["brinjal", "eggplant", "baingan", "vangi", "ringan", "reengan", "aubergine"]
+    exact_aliases: []
+
+  soybean:
+    canonical: "soybean"
+    stems:
+      devanagari: ["सोयाबीन", "सोया"]
+      gujarati: ["સોયાબીન"]
+      roman: ["soybean", "soya bean", "soyabean", "soya"]
+    exact_aliases: []
+
+  apple:
+    canonical: "apple"
+    stems:
+      devanagari: ["सेब"]
+      gujarati: ["સફરજન"]
+      roman: ["apple", "seb", "safarjan"]
+    exact_aliases: ["apple"]
+
+  vanilla:
+    canonical: "vanilla"
+    stems:
+      devanagari: ["वैनिला", "वेनिला"]
+      gujarati: ["વેનીલા"]
+      roman: ["vanilla", "venila"]
+    exact_aliases: ["vanilla"]
+
+  saffron:
+    canonical: "saffron"
+    stems:
+      devanagari: ["केसर", "केशर"]
+      gujarati: ["કેસર"]
+      roman: ["saffron", "kesar", "keshar"]
+    exact_aliases: ["saffron"]
+
+  rubber:
+    canonical: "rubber"
+    stems:
+      devanagari: ["रबर", "रब्बर"]
+      gujarati: ["રબર"]
+      roman: ["rubber", "rabar"]
+    exact_aliases: ["rubber"]
+
+  sugarcane:
+    canonical: "sugarcane"
+    stems:
+      devanagari: ["गन्ना", "ऊस"]
+      gujarati: ["શેરડી"]
+      roman: ["sugarcane", "ganna", "oos", "us", "sherdi"]
+    exact_aliases: []
+
+  chickpea:
+    canonical: "chickpea"
+    stems:
+      devanagari: ["चना", "हरभरा", "हरभर्", "काबुली"]
+      gujarati: ["ચણા", "ચણ"]
+      roman: ["chickpea", "bengal gram", "chana", "harbhara", "kabuli chana", "gram"]
+    exact_aliases: []
+
+  maize:
+    canonical: "maize"
+    stems:
+      devanagari: ["मक्का", "मका"]
+      gujarati: ["મકાઈ"]
+      roman: ["maize", "corn", "makka", "makki", "makkai", "kanki"]
+    exact_aliases: []
+
+  groundnut:
+    canonical: "groundnut"
+    stems:
+      devanagari: ["मूंगफली", "भुईमूग"]
+      gujarati: ["મગફળી"]
+      roman: ["groundnut", "peanut", "mungfali", "magfali", "bhuishing", "bhuisheng"]
+    exact_aliases: []
+
+  moong:
+    canonical: "moong"
+    stems:
+      devanagari: ["मूंग", "मूग"]
+      gujarati: ["મગ"]
+      roman: ["moong", "mung", "green gram", "mug"]
+    exact_aliases: []
+
+  urad:
+    canonical: "urad"
+    stems:
+      devanagari: ["उड़द", "उडद"]
+      gujarati: ["અડદ"]
+      roman: ["urad", "black gram", "adad"]
+    exact_aliases: []
+
+  banana:
+    canonical: "banana"
+    stems:
+      devanagari: ["केला", "केळी", "केळ"]
+      gujarati: ["કેળાં", "કેળ"]
+      roman: ["banana", "kela", "kele", "keli"]
+    exact_aliases: []
+
+  mango:
+    canonical: "mango"
+    stems:
+      devanagari: ["आम", "आंबा"]
+      gujarati: ["કેરી"]
+      roman: ["mango", "aam", "amba", "keri"]
+    exact_aliases: []
+
+  garlic:
+    canonical: "garlic"
+    stems:
+      devanagari: ["लहसुन", "लसूण"]
+      gujarati: ["લસણ"]
+      roman: ["garlic", "lahsun", "lasun", "lasan"]
+    exact_aliases: []
+
+  ginger:
+    canonical: "ginger"
+    stems:
+      devanagari: ["अदरक", "आले"]
+      gujarati: ["આદુ"]
+      roman: ["ginger", "adrak", "ale", "aadu"]
+    exact_aliases: []
+
+  cumin:
+    canonical: "cumin"
+    stems:
+      devanagari: ["जीरा", "जिरे"]
+      gujarati: ["જીરું"]
+      roman: ["cumin", "jeera", "jira", "jeeru", "jiru"]
+    exact_aliases: []
+
+  bajra:
+    canonical: "bajra"
+    stems:
+      devanagari: ["बाजरा", "बाजरी"]
+      gujarati: ["જવાર", "બાજરી"]
+      roman: ["bajra", "pearl millet", "bajri", "juwar", "jowar"]
+    exact_aliases: []
+
+  bottle_gourd:
+    canonical: "bottle_gourd"
+    stems:
+      devanagari: ["लौकी", "कद्दू", "दूधी"]
+      gujarati: ["દૂધી"]
+      roman: ["bottelgourd", "bottle gourd", "kaddu", "lauki", "dudhi", "doodhi"]
+    exact_aliases: []
+
+  okra:
+    canonical: "okra"
+    stems:
+      devanagari: ["भिंडी", "भेंडी"]
+      gujarati: ["ભીંડા", "ભીંડી"]
+      roman: ["okra", "bhindi", "ladysfinger", "lady finger", "bhendi"]
+    exact_aliases: []
+
+category_patterns:
+  # Pests & Insects: includes Gujarati કીડા, ઇયળ, માવા, ચુરડા; Hindi कीड़ा, इल्ली; Marathi अळी, कीड; Roman kida, keeda, kide, insect
+  pest:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:pink\\s*bollworm|bollworm|गुलाबी\\s*सुंडी|बोंडअळी)"
+        entity: "pink bollworm"
+        confidence: 0.95
+      - pattern: "(?:stem\\s*borer|shoot\\s*borer|stem\\s*borar|shoot\\s*borar|borar|borer|तना\\s*छेदक|खोडकीड)"
+        entity: "stem borer"
+        confidence: 0.95
+      - pattern: "(?:fruit\\s*borer|फल\\s*छेदक|फळपोखरी)"
+        entity: "fruit borer"
+        confidence: 0.95
+      - pattern: "(?:white\\s*fly|whitefly|सफेद\\s*मक्खी|पांढरी\\s*माशी)"
+        entity: "whitefly"
+        confidence: 0.95
+      - pattern: "(?:fall\\s*armyworm|armyworm|सैनिक\\s*कीट)"
+        entity: "armyworm"
+        confidence: 0.95
+      - pattern: "(?:aphids?|माहू|मोवा|मावा)"
+        entity: "aphids"
+        confidence: 0.90
+      - pattern: "(?:thrips?|थ्रिप्स|चुरडा)"
+        entity: "thrips"
+        confidence: 0.90
+      - pattern: "(?:mites?|spider\\s*mites?|मकड़ी|लाल\\s*कोळी)"
+        entity: "mites"
+        confidence: 0.90
+      - pattern: "(?:white\\s*grub|grub|सफेद\\s*गिंडार|हुमणी)"
+        entity: "white grub"
+        confidence: 0.90
+      - pattern: "(?:termite|दीमक|वाळवी)"
+        entity: "termites"
+        confidence: 0.90
+      - pattern: "(?:caterpillar|larva|elli|illi|सुंडी|अळी|ઇયળ|ઈયળ|iyad)"
+        entity: "caterpillar larva"
+        confidence: 0.85
+      - pattern: "(?:sucking\\s*pest|चूसक\\s*कीट|रसशोषक\\s*कीड)"
+        entity: "sucking pest"
+        confidence: 0.85
+      - pattern: "(?:કીડા|કીડી|કીટ|कीड़ा|कीड़े|कीट|कीड|किडे|keeda|kida|kide|insect|pest\\s*attack|pest)"
+        entity: "pest insect"
+        confidence: 0.80
+
+  # Specific Confirmed Diseases & Pathological Symptoms
+  disease:
+    confidence: 0.90
+    patterns:
+      - pattern: "(?:yellow\\s*rust|पीला\\s*रतुआ|पिवळा\\s*तांबेरा)"
+        entity: "yellow rust"
+        confidence: 0.95
+      - pattern: "(?:black\\s*rust|काला\\s*रतुआ)"
+        entity: "black rust"
+        confidence: 0.95
+      - pattern: "(?:bacterial\\s*leaf\\s*blight|blight|ब्लाइट|झुलसा|करपा|karpa)"
+        entity: "leaf blight"
+        confidence: 0.90
+      - pattern: "(?:root\\s*rot|कॉलर\\s*रॉट|जड़\\s*सड़न|मूळकूज)"
+        entity: "root rot"
+        confidence: 0.90
+      - pattern: "(?:powdery\\s*mildew|mildew|भभूतिया|भुरी)"
+        entity: "powdery mildew"
+        confidence: 0.90
+      - pattern: "(?:yellow\\s*mosaic|mosaic\\s*virus|मोज़ेक)"
+        entity: "yellow mosaic"
+        confidence: 0.95
+      - pattern: "(?:wilt|मुरझान|उकठा|सुकवा|વિલ્ટ)"
+        entity: "wilt"
+        confidence: 0.90
+      - pattern: "(?:canker|anthracnose|downy\\s*mildew)"
+        entity: "fungal disease"
+        confidence: 0.90
+      - pattern: "(?:rog\\b|disease\\b|रोग\\b|રોગ\\b)"
+        entity: "crop disease"
+        confidence: 0.75
+      - pattern: "(?:भूरे\\s*धब्बे|brown\\s*spots?)"
+        entity: "brown spots"
+        confidence: 0.90
+      - pattern: "(?:पाने\\s*पिवळी|पान\\s*पिवळी|પાંદડા\\s*પીળા|pan\\s*pila|pila\\s*thay)"
+        entity: "leaf yellowing"
+        confidence: 0.85
+      - pattern: "(?:patte\\s*yellow|yellow\\s*leaves?|yellow\\s*leaf)"
+        entity: "yellowing leaves"
+        confidence: 0.85
+
+  # General Symptoms / Crop Health (Not classified as disease without proof; categorized as general_advisory or unknown symptom)
+  # Specifically handles colloquial Hindi/Roman symptoms like "patte peele ho rahe hain" / "pile ho rhe"
+  symptom_general:
+    category: "general_advisory"
+    confidence: 0.75
+    patterns:
+      - pattern: "(?:पत्ते\\s*पीले|पत्ती\\s*पीली|patte\\s*peele|patti\\s*pili|patti\\s*peeli|patte\\s*pile|pile\\s*ho|peele\\s*ho)"
+        entity: "yellowing leaves"
+        confidence: 0.85
+      - pattern: "(?:flower\\s*drop|फूल\\s*झड़|फूल\\s*गळणे)"
+        entity: "flower drop"
+        confidence: 0.80
+      - pattern: "(?:curling|पत्ती\\s*सिकुड़|कोकड़ा)"
+        entity: "leaf curling"
+        confidence: 0.80
+
+  # Irrigation & Water Management
+  irrigation:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:drip\\s*irrigation|ड्रिप|ठिबक)"
+        entity: "drip irrigation"
+        confidence: 0.90
+      - pattern: "(?:sprinkler|फव्वारा|तुषार)"
+        entity: "sprinkler irrigation"
+        confidence: 0.90
+      - pattern: "(?:irrigation|watering|paani\\s*dena|pani\\s*kitna|पानी\\s*कितना|पाणी\\s*किती|पाणी\\s*द्यावे|પાણી\\s*આપવું|सिंचाई|पाणी|સિંચાઈ|paani|pani)"
+        entity: "irrigation schedule"
+        confidence: 0.80
+
+  # Fertilizer & Nutrients
+  fertilizer:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:urea|यूरिया|युरिया)"
+        entity: "urea"
+        confidence: 0.90
+      - pattern: "(?:dap|डीएपी)"
+        entity: "DAP"
+        confidence: 0.90
+      - pattern: "(?:npk|एनपीके)"
+        entity: "NPK"
+        confidence: 0.90
+      - pattern: "(?:potash|mop|पोटाश)"
+        entity: "potash"
+        confidence: 0.90
+      - pattern: "(?:zinc|जिंक|झिंक)"
+        entity: "zinc"
+        confidence: 0.85
+      - pattern: "(?:boron|बोरॉन)"
+        entity: "boron"
+        confidence: 0.85
+      - pattern: "(?:fertilizer\\s*dose|khad|khatar|खाद|खत|खते|ખાતર|fertilizer)"
+        entity: "fertilizer application"
+        confidence: 0.80
+
+  # Weeds
+  weed:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:weed\\s*control|herbicide|खरपतवार|तण|તણ|nindai|kharpatwar)"
+        entity: "weed control"
+        confidence: 0.90
+
+  # Seeds & Sowing
+  seed:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:seed\\s*rate|बीज\\s*दर|बियाणे\\s*दर)"
+        entity: "seed rate"
+        confidence: 0.90
+      - pattern: "(?:seed\\s*treatment|बीज\\s*उपचार|बीज\\s*संस्कार)"
+        entity: "seed treatment"
+        confidence: 0.90
+      - pattern: "(?:variet(?:y|ies)|किस्म|वाण|જાત)"
+        entity: "crop variety"
+        confidence: 0.85
+      - pattern: "(?:sowing\\s*time|बुवाई|पेरणी|વાવણી)"
+        entity: "sowing time"
+        confidence: 0.80
+
+  # Soil
+  soil:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:soil\\s*testing|मिट्टी\\s*जांच|माती\\s*परीक्षण)"
+        entity: "soil testing"
+        confidence: 0.90
+      - pattern: "(?:soil|मिट्टी|माती|જમીન)"
+        entity: "soil health"
+        confidence: 0.75
+
+  # Weather
+  weather:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:weather|rainfall|तापमान|मौसम|हवामान|हવામાન|વરસાદ|बारिश|\\brain\\b)"
+        entity: "weather advisory"
+        confidence: 0.85
+
+  # Market Price
+  market_price:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:mandi\\s*bhav|market\\s*price|भाव|बाजार\\s*भाव|દર|किंमत)"
+        entity: "market price"
+        confidence: 0.85
+
+  # Government Scheme
+  government_scheme:
+    confidence: 0.85
+    patterns:
+      - pattern: "(?:pm\\s*kisan|pmfby|kcc|योजना|सब्सिडी|अनुदान|विमा)"
+        entity: "government scheme"
+        confidence: 0.85

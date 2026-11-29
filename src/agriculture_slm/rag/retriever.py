@@ -1,0 +1,409 @@
+"""Modular lexical retrieval engine for multilingual agricultural documents."""
+
+from __future__ import annotations
+
+import abc
+import math
+import re
+from typing import Dict, List, Optional, Set
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+from agriculture_slm.preprocessing.unicode_normalizer import normalize_text
+from agriculture_slm.query_parser.schemas import QueryUnderstandingOutput
+from agriculture_slm.rag.schemas import DocumentChunk, RetrievalResult
+
+TOKEN_PATTERN = re.compile(r"[\w\u0900-\u097F\u0A80-\u0AFF]+", re.UNICODE)
+
+# Common multilingual stop words across English, Hindi, Gujarati, Marathi
+COMMON_STOPWORDS: Set[str] = {
+    # English
+    "the", "a", "an", "is", "in", "at", "of", "on", "and", "or", "for", "to", "with",
+    "by", "from", "as", "about", "into", "through", "during", "before", "after", "it",
+    "how", "what", "which", "when", "where", "should", "do", "i", "can", "perform", "method", "done",
+    # Hindi
+    "है", "हैं", "की", "का", "के", "में", "पर", "से", "को", "और", "या", "तो", "भी",
+    "ने", "हो", "था", "थी", "थे", "रहा", "रही", "रहे", "क्या", "क्यो", "क्यों", "कैसे",
+    "करें", "करना", "चाहिए", "लिए", "मेरे", "मेरी", "मेरा",
+    # Gujarati
+    "છે", "અને", "માટે", "માં", "પર", "થી", "નો", "ની", "નું", "ના", "કે", "શું", "કેવી",
+    "કરવું", "જોઈએ", "મારા", "મારી", "મારું",
+    # Marathi
+    "आहे", "आहेत", "आणि", "किंवा", "च्या", "ची", "चे", "ना", "ने", "मध्ये", "वर", "कसे", "काय",
+    "करावा", "करावे", "करावी", "करावेत", "द्यावे", "द्यावी", "द्यावेत", "पाहिजे", "कोणता", "कोणती", "कोणते", "माझ्या",
+    # Roman Hindi/Gujarati/Marathi
+    "hai", "hain", "ke", "ki", "ka", "mein", "se", "ko", "par", "kya", "kyu", "kyun",
+    "kaise", "raha", "rahe", "rahi", "ho", "che", "ma", "pan", "ahe", "aahe",
+    "mere", "meri", "mera", "liye", "karein", "karna", "chahiye", "karu", "karo", "kiti", "kadhi", "dyawe", "paudhe", "paudha"
+}
+
+# Cross-lingual synonym expansions to bridge farmer queries with ICAR technical texts
+CROSS_LINGUAL_SYNONYMS: Dict[str, List[str]] = {
+    # Crops
+    "wheat": ["wheat", "gehu", "गेहूं", "गहू", "ghau", "ઘઉં", "triticum"],
+    "rice": ["rice", "paddy", "dhan", "धान", "चावल", "bhat", "भात", "chokha", "ચોખા", "oryza"],
+    "cotton": ["cotton", "kapas", "कपास", "कापूस", "kapasna", "કપાસ", "gossypium"],
+    "tomato": ["tomato", "tamatar", "टमाटर", "टोमॅटो", "ટામેટા", "tameta", "solanum lycopersicum"],
+    "sugarcane": ["sugarcane", "ganna", "गन्ना", "ऊस", "us", "શેરડી", "sherdi"],
+    "maize": ["maize", "corn", "makka", "मक्का", "मका", "makai", "મકાઈ"],
+    "mustard": ["mustard", "sarson", "सरसों", "मोहरी", "mohari", "રાયડો", "raydo"],
+    "chilli": ["chilli", "chili", "mirch", "मिर्च", "मिरची", "mirchi", "મરચી", "marchi"],
+    "onion": ["onion", "pyaz", "प्याज़", "कांदा", "kanda", "ડુંગળી", "dungli"],
+    "potato": ["potato", "aloo", "आलू", "बटाटा", "batata", "બટાકા", "bataka"],
+    "barley": ["barley", "jau", "जौ", "જવ", "jav"],
+    # Agronomic categories
+    "irrigation": ["irrigation", "water", "pani", "paani", "पानी", "पाणी", "પિયત", "piyat", "sinchan", "सिंचाई", "सिंचन"],
+    "fertilizer": ["fertilizer", "khad", "khat", "खाद", "खत", "npk", "urea", "यूरिया", "युरिया", "खाતર", "उर्वरक"],
+    "pest": ["pest", "insect", "keeda", "kida", "कीड़ा", "कीटक", "किडी", "જીવાત", "jivat", "કીડા", "ઈયળ"],
+    "disease": ["disease", "rog", "रोग", "બિમારી", "रोग नियंत्रण"],
+    "weed": ["weed", "kharpatwar", "खरपतवार", "तण", "tan", "निंदामण", "nindaman", "phalaris", "kanaki", "gulli danda"],
+    "sowing": ["sowing", "seed", "buwai", "pevani", "पेरणी", "बुवाई", "વાવણી", "vavani", "beej", "bij", "बीज", "बियाणे"],
+    # Specific entities
+    "rust": ["rust", "tambera", "तांबेरा", "रतुआ", "ratua", "stripe rust", "yellow rust", "puccinia"],
+    "smut": ["smut", "loose smut", "kangiari", "कंगियारी", "काजळी"],
+    "wilt": ["wilt", "bacterial wilt", "विल्ट", "ralstonia"],
+    "blight": ["blight", "leaf blight", "झुलसा", "jhulsa"],
+    "bollworm": ["bollworm", "pink bollworm", "ગુલાબી ઈયળ", "gulabi kida", "pectinophora"],
+    "aphid": ["aphid", "aphids", "moho", "molo", "मोहो", "मावा", "મોલો-મસી"],
+    "whitefly": ["whitefly", "safed makhi", "सफेद मक्खी", "સફેદ માખી", "bemisia"],
+}
+
+# Inverted synonym index mapping any variant (Indic or Latin) to its complete equivalence group
+ALL_SYNONYMS_MAP: Dict[str, Set[str]] = {}
+for _canon, _syn_list in CROSS_LINGUAL_SYNONYMS.items():
+    _group = set(s.lower() for s in _syn_list) | {_canon.lower()}
+    for _w in _group:
+        ALL_SYNONYMS_MAP.setdefault(_w, set()).update(_group)
+
+
+def tokenize_text(text: str, remove_stopwords: bool = True) -> List[str]:
+    """Tokenizes text supporting Latin, Devanagari and Gujarati Unicode scripts."""
+    norm = normalize_text(text).lower()
+    tokens = TOKEN_PATTERN.findall(norm)
+    if remove_stopwords:
+        tokens = [t for t in tokens if t not in COMMON_STOPWORDS and len(t) > 1]
+    return tokens
+
+
+class BaseRetriever(abc.ABC):
+    """Abstract base class for all agricultural knowledge retrieval implementations."""
+
+    @abc.abstractmethod
+    def index_chunks(self, chunks: List[DocumentChunk]) -> None:
+        """Indexes document chunks for retrieval."""
+        pass
+
+    @abc.abstractmethod
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        query_understanding: Optional[QueryUnderstandingOutput] = None,
+    ) -> List[RetrievalResult]:
+        """Retrieves top_k relevant chunks with relevance scores."""
+        pass
+
+    @abc.abstractmethod
+    def clear(self) -> None:
+        """Clears the indexed knowledge base."""
+        pass
+
+
+class BM25Retriever(BaseRetriever):
+    """Okapi BM25 lexical retriever with multilingual tokenization and cross-lingual query expansion."""
+
+    def __init__(
+        self,
+        k1: float = 1.5,
+        b: float = 0.75,
+        enable_query_expansion: bool = True,
+    ):
+        self.k1 = k1
+        self.b = b
+        self.enable_query_expansion = enable_query_expansion
+        self.chunks: List[DocumentChunk] = []
+        self.doc_tokens: List[List[str]] = []
+        self.doc_lens: List[int] = []
+        self.avg_doc_len: float = 0.0
+        self.doc_freqs: Dict[str, int] = {}
+        self.idf: Dict[str, float] = {}
+        self.num_docs: int = 0
+        self.indexed_crops: Set[str] = set()
+
+    def index_chunks(self, chunks: List[DocumentChunk]) -> None:
+        """Indexes chunks, building term-frequency and inverse document frequency structures."""
+        self.chunks = list(chunks)
+        self.num_docs = len(self.chunks)
+        if self.num_docs == 0:
+            self.clear()
+            return
+
+        self.doc_tokens = []
+        self.doc_lens = []
+        self.doc_freqs = {}
+
+        total_tokens = 0
+        corpus_vocab: Set[str] = set()
+        for chunk in self.chunks:
+            tokens = tokenize_text(chunk.text)
+            self.doc_tokens.append(tokens)
+            l = len(tokens)
+            self.doc_lens.append(l)
+            total_tokens += l
+            corpus_vocab.update(tokens)
+
+            # Track unique tokens per document for IDF
+            for term in set(tokens):
+                self.doc_freqs[term] = self.doc_freqs.get(term, 0) + 1
+
+        self.avg_doc_len = total_tokens / self.num_docs if self.num_docs > 0 else 0.0
+
+        # Discover which crops actually exist in the indexed corpus
+        self.indexed_crops = set()
+        for canon_crop, syns in CROSS_LINGUAL_SYNONYMS.items():
+            if any(s.lower() in corpus_vocab for s in syns):
+                self.indexed_crops.add(canon_crop)
+        for extra in ("cauliflower", "cabbage", "brinjal", "eggplant", "okra", "bhendi"):
+            if extra in corpus_vocab:
+                self.indexed_crops.add(extra)
+
+        # Precompute Robertson-Spärck Jones IDF
+        self.idf = {}
+        for term, df in self.doc_freqs.items():
+            # Standard BM25 smoothed IDF formula
+            self.idf[term] = math.log(((self.num_docs - df + 0.5) / (df + 0.5)) + 1.0)
+
+    def _expand_query_tokens(
+        self,
+        query: str,
+        query_understanding: Optional[QueryUnderstandingOutput] = None,
+    ) -> List[str]:
+        """Expands query tokens cross-lingually using synonyms and Phase 5 extracted entities."""
+        base_tokens = tokenize_text(query)
+        expanded: List[str] = list(base_tokens)
+
+        # Include structured entities from Phase 5 if available
+        if query_understanding:
+            if query_understanding.crop and query_understanding.crop != "unknown":
+                expanded.append(query_understanding.crop.lower())
+            if query_understanding.query_category and query_understanding.query_category != "unknown":
+                expanded.append(query_understanding.query_category.lower())
+            if query_understanding.specific_entity and query_understanding.specific_entity != "unknown":
+                expanded.extend(tokenize_text(query_understanding.specific_entity))
+
+        if not self.enable_query_expansion:
+            return expanded
+
+        # Add synonyms from cross-lingual dictionary
+        added_synonyms: Set[str] = set()
+        for tok in base_tokens:
+            for s in ALL_SYNONYMS_MAP.get(tok, set()):
+                if s not in added_synonyms:
+                    added_synonyms.add(s)
+                    expanded.append(s)
+
+        return expanded
+
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        query_understanding: Optional[QueryUnderstandingOutput] = None,
+    ) -> List[RetrievalResult]:
+        """Calculates BM25 scores for all indexed chunks and returns the top-K above min_score."""
+        if not self.chunks or not query.strip():
+            return []
+
+        q_tokens = self._expand_query_tokens(query, query_understanding)
+        if not q_tokens:
+            return []
+
+        # Check if the query asks about a specific crop that is completely absent from knowledge base
+        if query_understanding and query_understanding.crop and query_understanding.crop != "unknown":
+            target_crop = query_understanding.crop.lower()
+            if self.indexed_crops and target_crop not in self.indexed_crops:
+                return []
+
+        # Count frequencies in query
+        q_term_freqs: Dict[str, int] = {}
+        for t in q_tokens:
+            q_term_freqs[t] = q_term_freqs.get(t, 0) + 1
+
+        scores = np.zeros(self.num_docs, dtype=np.float32)
+
+        for term, q_tf in q_term_freqs.items():
+            idf_val = self.idf.get(term, 0.0)
+            if idf_val <= 0:
+                continue
+
+            for doc_idx, doc_toks in enumerate(self.doc_tokens):
+                tf = doc_toks.count(term)
+                if tf == 0:
+                    continue
+
+                doc_len = self.doc_lens[doc_idx]
+                numerator = tf * (self.k1 + 1.0)
+                denominator = tf + self.k1 * (1.0 - self.b + self.b * (doc_len / self.avg_doc_len))
+                scores[doc_idx] += idf_val * (numerator / denominator)
+
+        # Apply crop-affinity weighting when crop is explicitly identified
+        if query_understanding and query_understanding.crop and query_understanding.crop != "unknown":
+            target_crop = query_understanding.crop.lower()
+            crop_synonyms = set(CROSS_LINGUAL_SYNONYMS.get(target_crop, [target_crop]))
+            for doc_idx, doc_toks in enumerate(self.doc_tokens):
+                doc_terms_set = set(doc_toks)
+                if doc_terms_set.intersection(crop_synonyms):
+                    scores[doc_idx] *= 1.5
+                else:
+                    scores[doc_idx] *= 0.6
+
+        # Apply language affinity boost for native Indic languages (hi, gu, mr)
+        detected_lang = ""
+        if query_understanding and hasattr(query_understanding, "detected_language"):
+            detected_lang = query_understanding.detected_language.lower()
+        if not detected_lang:
+            from agriculture_slm.preprocessing.language_detector import detect_language
+            d_res = detect_language(query)
+            detected_lang = d_res.language.lower() if hasattr(d_res, "language") else str(d_res).lower()
+
+        for doc_idx, chunk in enumerate(self.chunks):
+            c_lang = chunk.metadata.language.lower()
+            if detected_lang in ("marathi", "mr") and c_lang in ("marathi", "mr"):
+                scores[doc_idx] *= 1.5
+            elif detected_lang in ("hindi", "hi") and c_lang in ("hindi", "hi"):
+                scores[doc_idx] *= 1.5
+            elif detected_lang in ("gujarati", "gu") and c_lang in ("gujarati", "gu"):
+                scores[doc_idx] *= 1.5
+
+        # Normalize score into [0, 1] relative to theoretical max or query length
+        max_score = float(np.max(scores)) if len(scores) > 0 else 0.0
+        if max_score > 0:
+            norm_scores = scores / max_score
+        else:
+            norm_scores = scores
+
+        # Rank candidates: iterate through sorted candidates until top_k valid results are collected
+        sorted_indices = np.argsort(-scores)
+        results: List[RetrievalResult] = []
+
+        rank = 1
+        for idx in sorted_indices:
+            if len(results) >= top_k:
+                break
+
+            raw_score = float(scores[idx])
+            rel_score = float(norm_scores[idx])
+            if rel_score < min_score or raw_score < 1.4:
+                continue
+
+            # Query term coverage check against user's actual query tokens
+            doc_terms_set = set(self.doc_tokens[idx])
+            base_q_tokens = tokenize_text(query)
+            if len(base_q_tokens) >= 3:
+                q_matched = 0
+                for t in base_q_tokens:
+                    syns = ALL_SYNONYMS_MAP.get(t, set())
+                    if t in doc_terms_set or doc_terms_set.intersection(syns):
+                        q_matched += 1
+                    elif len(t) >= 3 and any(dt.startswith(t[:3]) or t.startswith(dt[:3]) for dt in doc_terms_set if len(dt) >= 3):
+                        q_matched += 1
+
+                coverage = q_matched / len(base_q_tokens)
+                if q_matched < 2 or coverage < 0.35:
+                    continue
+
+            results.append(
+                RetrievalResult(
+                    chunk=self.chunks[idx],
+                    score=round(rel_score, 4),
+                    rank=rank,
+                )
+            )
+            rank += 1
+
+        return results
+
+    def clear(self) -> None:
+        """Clears indexed documents and memory structures."""
+        self.chunks = []
+        self.doc_tokens = []
+        self.doc_lens = []
+        self.doc_freqs = {}
+        self.idf = {}
+        self.avg_doc_len = 0.0
+        self.num_docs = 0
+
+
+class TFIDFRetriever(BaseRetriever):
+    """Scikit-Learn TF-IDF vector space retriever with cosine similarity ranking."""
+
+    def __init__(self, min_df: int = 1):
+        self.min_df = min_df
+        self.chunks: List[DocumentChunk] = []
+        self.vectorizer: Optional[TfidfVectorizer] = None
+        self.tfidf_matrix = None
+
+    def index_chunks(self, chunks: List[DocumentChunk]) -> None:
+        """Fits TF-IDF vectorizer and transforms all document chunks."""
+        self.chunks = list(chunks)
+        if not self.chunks:
+            self.clear()
+            return
+
+        corpus = [c.text for c in self.chunks]
+        self.vectorizer = TfidfVectorizer(
+            tokenizer=tokenize_text,
+            token_pattern=None,
+            min_df=self.min_df,
+        )
+        self.tfidf_matrix = self.vectorizer.fit_transform(corpus)
+
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.05,
+        query_understanding: Optional[QueryUnderstandingOutput] = None,
+    ) -> List[RetrievalResult]:
+        """Computes cosine similarity between query vector and chunk vectors."""
+        if not self.chunks or self.vectorizer is None or not query.strip():
+            return []
+
+        expanded_query = query
+        if query_understanding and query_understanding.crop and query_understanding.crop != "unknown":
+            expanded_query += f" {query_understanding.crop}"
+        if query_understanding and query_understanding.query_category and query_understanding.query_category != "unknown":
+            expanded_query += f" {query_understanding.query_category}"
+
+        q_vec = self.vectorizer.transform([expanded_query])
+        sims = cosine_similarity(q_vec, self.tfidf_matrix)[0]
+
+        top_indices = np.argsort(-sims)[:top_k]
+        results: List[RetrievalResult] = []
+
+        rank = 1
+        for idx in top_indices:
+            score = float(sims[idx])
+            if score < min_score or score <= 0.0:
+                continue
+
+            results.append(
+                RetrievalResult(
+                    chunk=self.chunks[idx],
+                    score=round(score, 4),
+                    rank=rank,
+                )
+            )
+            rank += 1
+
+        return results
+
+    def clear(self) -> None:
+        """Clears indexed documents and TF-IDF matrices."""
+        self.chunks = []
+        self.vectorizer = None
+        self.tfidf_matrix = None

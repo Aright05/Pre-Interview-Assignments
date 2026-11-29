@@ -163,25 +163,48 @@ Optional: copy `.env.example` to `.env` for local offline environment flags:
 Copy-Item .env.example .env
 ```
 
-## 11. How to Run Project Verification
+## 11. How to Run Project Verification and Pipelines
 
-Run the environment checker, project structure verifier, and Pytest suite:
-
+### Full Test Suite (57 Unit & Integration Tests)
 ```powershell
-python scripts/check_environment.py
-python scripts/verify_project.py
-python -m pytest
+python -m pytest -v
 ```
 
-You can also inspect the Phase 1 configuration summary via:
-
+### Task 1: Farmer Query Understanding (Phase 5)
 ```powershell
-python demo.py
+python scripts/evaluate_query_parser.py
 ```
 
-## 12. Future Development Phases
+### Task 2: Source-Grounded Agricultural RAG (Phase 6)
+Query the offline assistant with any farmer question across Hindi, Gujarati, Marathi, Roman scripts, or English:
+```powershell
+# Hindi Example
+python scripts/run_rag_pipeline.py --query "मेरे गेहूं में पहली सिंचाई कब करनी चाहिए?"
 
-- **Phase 2:** Public agricultural dataset collection (KCC records, extension advisories, language resources), provenance tracking, cleaning, and deduplication.
-- **Phase 3:** Base SLM evaluation and selection (<= 1.5B parameters), prompt formatting, and Task 1 query parser fine-tuning with LoRA/QLoRA.
-- **Phase 4:** Offline FAISS retrieval pipeline and Task 2 source-grounded answer generation with strict abstention and 80-word enforcement.
-- **Phase 5:** Quantitative evaluation, safety auditing, Streamlit offline UI integration, and final technical reporting.
+# Gujarati Example
+python scripts/run_rag_pipeline.py --query "મારા કપાસના પાકમાં ગુલાબી ઈયળ માટે શું કરવું?"
+
+# Marathi Example
+python scripts/run_rag_pipeline.py --query "माझ्या गव्हाला पाणी किती आणि कधी द्यावे?"
+
+# English Grounded Example
+python scripts/run_rag_pipeline.py --query "When should the first irrigation be applied in wheat?"
+
+# Safety Abstention Example (Banned Chemical)
+python scripts/run_rag_pipeline.py --query "What is the recommended dose of endosulfan for vegetables?"
+```
+
+### Run RAG Benchmark Evaluation (Phase 6)
+```powershell
+python scripts/evaluate_rag.py
+```
+
+## 12. Development Phases
+
+- **Phase 1:** Project foundation, folder hierarchy, configuration schema, and test setup. *(Completed)*
+- **Phase 2:** Public agricultural dataset collection (KCC records, ICAR extension advisories, language resources), provenance tracking, and metadata audit. *(Completed)*
+- **Phase 3:** Data cleaning, three-level deduplication, leakage-free 80/10/10 splitting, and quality analysis report. *(Completed)*
+- **Phase 4:** Multilingual text preprocessing pipeline for Hindi, Gujarati, Marathi, Roman Indic, code-mixed, and edge-case queries with non-destructive normalization and script/language detection. *(Completed)*
+- **Phase 5:** Agriculture query understanding and classification (Task 1): multilingual crop extraction, 12-class taxonomy mapping, specific entity extraction, Pydantic schema validation, and real-data evaluation pipeline. *(Completed)*
+- **Phase 6:** Source-Based Agricultural Answer Generation using RAG (Task 2): PDF/text document parsing, chunking with deduplication, BM25 retrieval with bidirectional inverted synonym expansion, agricultural safety guard (CIBRC compliance), strict $\le 80$ words grounded generation, and 25-query multilingual evaluation benchmark. *(Completed)*
+- **Phase 7:** Fine-tuning SLM adapters (<= 1.5B parameters), Streamlit offline UI integration, and final recruitment packaging. *(Awaiting user approval)*

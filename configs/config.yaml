@@ -1,0 +1,51 @@
+# Global project configuration for the Offline Multilingual Agriculture Assistant
+
+project:
+  name: "Offline Multilingual Agriculture Assistant"
+  slug: "agriculture-slm"
+  version: "0.1.0"
+  phase: "phase-1-setup"
+
+languages:
+  supported:
+    - "hindi"
+    - "gujarati"
+    - "marathi"
+  codes:
+    hindi: "hi"
+    gujarati: "gu"
+    marathi: "mr"
+  supported_scripts:
+    - "native"
+    - "roman"
+  allow_mixed_roman_input: true
+
+runtime:
+  offline_mode: true
+  local_files_only: true
+  random_seed: 42
+  log_level: "INFO"
+
+tasks:
+  query_understanding:
+    output_format: "json"
+    required_fields:
+      - "crop"
+      - "query_category"
+      - "specific_entity"
+    handle_noisy_unpunctuated_text: true
+
+  answer_generation:
+    max_answer_words: 80
+    respond_in_question_language: true
+    strict_source_grounding: true
+    abstain_when_insufficient: true
+    human_help_contacts:
+      kisan_call_centre: "1800-180-1551"
+      local_extension: "Krishi Vigyan Kendra (KVK)"
+
+paths:
+  models_dir: "models"
+  data_dir: "data"
+  evaluation_dir: "evaluation"
+  reports_dir: "reports"

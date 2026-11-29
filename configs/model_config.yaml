@@ -1,0 +1,46 @@
+# Model and fine-tuning configuration placeholders (Phase 1)
+# Note: Final base model selection and downloading are deferred to later phases.
+
+base_model:
+  selection_status: "pending"
+  model_name_or_path: null
+  local_cache_dir: "models/base"
+  max_parameters_billions: 1.5
+  preferred_architecture: "causal_lm"
+  trust_remote_code: false
+
+hardware_constraints:
+  max_gpu_memory_gb: 8
+  device_preference: "auto"
+  cpu_fallback_allowed: true
+  offline_local_files_only: true
+
+quantization:
+  enabled: true
+  supported_bits:
+    - 4
+    - 8
+  default_bits: 4
+  quant_type: "nf4"
+  compute_dtype: "float16"
+  double_quant: true
+  output_dir: "models/quantized"
+
+lora:
+  enabled: true
+  task_type: "CAUSAL_LM"
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: "none"
+  target_modules:
+    - "q_proj"
+    - "v_proj"
+  adapter_output_dir: "models/adapters"
+
+retrieval_embedding:
+  selection_status: "pending"
+  model_name_or_path: null
+  max_seq_length: 256
+  normalize_embeddings: true
+  faiss_index_type: "IndexFlatIP"

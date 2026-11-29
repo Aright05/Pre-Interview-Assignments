@@ -1,0 +1,67 @@
+# Dataset directories, preprocessing, and splitting configuration (Phase 1)
+
+directories:
+  root: "data"
+  raw: "data/raw"
+  kcc_raw: "data/raw/kcc"
+  agricultural_documents_raw: "data/raw/agricultural_documents"
+  language_resources_raw: "data/raw/language_resources"
+  interim: "data/interim"
+  processed: "data/processed"
+  external: "data/external"
+
+kcc_data:
+  enabled: true
+  source_format: "csv"
+  target_languages:
+    - "hindi"
+    - "gujarati"
+    - "marathi"
+  expected_fields:
+    - "query_text"
+    - "answer_text"
+    - "crop"
+    - "query_type"
+    - "state_name"
+    - "district_name"
+  min_query_chars: 5
+  strip_extra_whitespace: true
+
+agricultural_documents:
+  enabled: true
+  supported_formats:
+    - "txt"
+    - "md"
+    - "json"
+    - "csv"
+  chunking:
+    chunk_size_words: 150
+    chunk_overlap_words: 30
+  retrieval_top_k: 3
+
+splits:
+  random_seed: 42
+  train_ratio: 0.8
+  validation_ratio: 0.1
+  test_ratio: 0.1
+  stratify_by: "language"
+
+source_metadata_fields:
+  - "source_name"
+  - "source_url"
+  - "license"
+  - "language"
+  - "script"
+  - "retrieved_date"
+  - "checksum"
+  - "notes"
+
+deduplication:
+  enabled: true
+  method: "exact_and_normalized_text"
+  normalize_lowercase: true
+  normalize_whitespace: true
+  keep: "first"
+  subset_fields:
+    - "query_text"
+    - "language"

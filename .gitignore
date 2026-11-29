@@ -1,0 +1,86 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+develop-eggs/
+eggs/
+.eggs/
+*.egg-info/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Testing & linters
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+
+# Large datasets (keep data/README.md)
+data/raw/**
+data/interim/**
+data/processed/**
+data/external/**
+!data/README.md
+*.csv
+*.tsv
+*.parquet
+*.arrow
+*.jsonl
+
+# Model weights, adapters, and quantized artifacts
+models/base/**
+models/adapters/**
+models/quantized/**
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.onnx
+*.h5
+
+# Vector indexes
+*.faiss
+*.index
+
+# Training checkpoints and logs
+checkpoints/
+runs/
+wandb/
+logs/
+*.log
+
+# Generated evaluation artifacts & reports
+evaluation/results/**
+evaluation/reports/**
+reports/**
+
+# Temporary and OS files
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db

@@ -169,7 +169,7 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
 
     base_model = AutoModelForCausalLM.from_pretrained(
         model_id,
-        torch_dtype=torch_dtype,
+        dtype=torch_dtype,
         device_map="auto" if cuda_available else None,
         local_files_only=True,
         trust_remote_code=cfg["model"]["trust_remote_code"],
@@ -221,7 +221,6 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(f"  - Total Epochs:               {train_cfg['num_train_epochs']}")
     print(f"  - Total Optimization Steps:   {total_train_steps:,}")
     print(f"  - Checkpoint Save Path:       {train_cfg['output_dir']}")
-    print(f"  - Logging Directory:          {train_cfg['logging_dir']}")
 
     print(f"\n[6/6] Dry-Run Safety Check:")
     print("  [SUCCESS] Dry-run completed with zero optimizer steps and zero weight modifications.")
@@ -281,21 +280,20 @@ def execute_training(
     # 1. Output directories
     if is_smoke_test:
         output_dir = "models/adapters/qwen2.5-0.5b-smoke-test"
-        logging_dir = "reports/training/logs_smoke_test"
         max_steps = 20
         eval_steps = 10
         save_steps = 20
+        warmup_steps = 0
         num_train_epochs = 1
     else:
         output_dir = cfg["training"]["output_dir"]
-        logging_dir = cfg["training"]["logging_dir"]
         max_steps = -1
         eval_steps = cfg["training"]["eval_steps"]
         save_steps = cfg["training"]["save_steps"]
+        warmup_steps = cfg["training"].get("warmup_steps", 50)
         num_train_epochs = cfg["training"]["num_train_epochs"]
 
     Path(output_dir).mkdir(parents=True, exist_ok=True)
-    Path(logging_dir).mkdir(parents=True, exist_ok=True)
 
     # 2. Load validated data
     train_recs, train_rep = load_task1_dataset(cfg["data"]["train_file"])
@@ -328,7 +326,7 @@ def execute_training(
     try:
         base_model = AutoModelForCausalLM.from_pretrained(
             model_id,
-            torch_dtype=torch.float16,
+            dtype=torch.float16,
             device_map="auto",
             local_files_only=True,
         )
@@ -349,14 +347,13 @@ def execute_training(
         train_cfg = cfg["training"]
         training_args = TrainingArguments(
             output_dir=output_dir,
-            logging_dir=logging_dir,
             learning_rate=train_cfg["learning_rate"],
             per_device_train_batch_size=train_cfg["per_device_train_batch_size"],
             per_device_eval_batch_size=train_cfg["per_device_eval_batch_size"],
             gradient_accumulation_steps=train_cfg["gradient_accumulation_steps"],
             num_train_epochs=num_train_epochs,
             max_steps=max_steps,
-            warmup_ratio=train_cfg["warmup_ratio"] if max_steps == -1 else 0.0,
+            warmup_steps=warmup_steps,
             weight_decay=train_cfg["weight_decay"],
             logging_steps=1 if is_smoke_test else train_cfg["logging_steps"],
             eval_strategy="steps",

@@ -312,9 +312,18 @@ def execute_training(
     train_dataset = Task1SFTDataset(train_recs, tokenizer, max_seq_length=max_len)
     val_dataset = Task1SFTDataset(val_recs, tokenizer, max_seq_length=max_len)
 
-    # 4. Initialize model & LoRA
+    # 4. Explicit CUDA initialization and memory monitoring setup
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA is not available. Training requires a GPU environment.")
+
+    torch.cuda.init()
+    active_device = torch.cuda.current_device()
+    device_name = torch.cuda.get_device_name(active_device)
+    print(f"Active CUDA device: [{active_device}] {device_name}")
+
+    # Reset peak memory stats safely using active device
     torch.cuda.empty_cache()
-    torch.cuda.reset_peak_memory_stats(0)
+    torch.cuda.reset_peak_memory_stats(active_device)
 
     try:
         base_model = AutoModelForCausalLM.from_pretrained(
@@ -379,9 +388,9 @@ def execute_training(
         print("\nStarting execution loop...")
         train_result = trainer.train()
 
-        # Measure peak memory
-        peak_vram_mb = format_mb(torch.cuda.max_memory_allocated(0))
-        reserved_vram_mb = format_mb(torch.cuda.max_memory_reserved(0))
+        # Measure peak memory on active device
+        peak_vram_mb = format_mb(torch.cuda.max_memory_allocated(active_device))
+        reserved_vram_mb = format_mb(torch.cuda.max_memory_reserved(active_device))
         print(f"\nExecution finished successfully!")
         print(f"  - Peak Allocated VRAM: {peak_vram_mb} MB")
         print(f"  - Peak Reserved VRAM:  {reserved_vram_mb} MB")
@@ -409,8 +418,8 @@ def execute_training(
     except torch.cuda.OutOfMemoryError as oom:
         print(f"\n[FATAL ERROR] CUDA Out of Memory (OOM) encountered during {mode_label}.")
         print("Peak memory before failure:")
-        print(f"  - Allocated: {format_mb(torch.cuda.memory_allocated(0))} MB")
-        print(f"  - Reserved:  {format_mb(torch.cuda.memory_reserved(0))} MB")
+        print(f"  - Allocated: {format_mb(torch.cuda.memory_allocated(active_device))} MB")
+        print(f"  - Reserved:  {format_mb(torch.cuda.memory_reserved(active_device))} MB")
         print("Try reducing sequence length or disabling gradient accumulation caching.")
         torch.cuda.empty_cache()
         sys.exit(1)

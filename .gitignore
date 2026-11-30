@@ -96,3 +96,9 @@ __pycache__/
 
 # IDE files
 .vscode/
+
+.venv-gpu/
+.venv/
+venv/
+__pycache__/
+*.pyc

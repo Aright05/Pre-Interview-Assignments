@@ -7,7 +7,9 @@ Target Hardware: NVIDIA RTX 3050 Laptop GPU (6 GB VRAM) on Windows
 Modes:
 - Default: Dry-Run Mode (validates dataset, loads model/tokenizer, checks PEFT parameters,
            measures VRAM, verifies training config without starting optimizer steps or altering weights).
-- Actual Training: Explicitly requires '--train' flag.
+- Smoke Test: '--smoke-test' (limits to 20 optimizer steps, saves to models/adapters/qwen2.5-0.5b-smoke-test/,
+              records peak VRAM, loss, and handles CUDA OOM gracefully).
+- Full Training: Explicitly requires '--train' flag (trains for full configured epochs to models/adapters/qwen2.5-0.5b-stage-a/).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ import math
 import os
 from pathlib import Path
 import sys
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 # Ensure project root is on sys.path
 _ROOT = Path(__file__).resolve().parent.parent
@@ -38,31 +40,8 @@ def format_mb(bytes_val: int) -> float:
     return round(bytes_val / (1024 * 1024), 2)
 
 
-def format_example_for_chat(
-    tokenizer: Any,
-    example: Dict[str, Any],
-    max_length: int = 256,
-) -> Dict[str, Any]:
-    """Formats an SFT example into tokenized prompt + target using Qwen chat template."""
-    messages = [
-        {"role": "system", "content": example["instruction"]},
-        {"role": "user", "content": example["input"]},
-        {"role": "assistant", "content": example["output"]},
-    ]
-    # Format with chat template
-    full_text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
-    encoded = tokenizer(
-        full_text,
-        max_length=max_length,
-        truncation=True,
-        padding=False,
-        return_tensors=None,
-    )
-    return encoded
-
-
 class Task1SFTDataset:
-    """PyTorch Dataset wrapper for Task 1 records."""
+    """PyTorch Dataset wrapper for Task 1 records with prompt-loss masking."""
 
     def __init__(self, records: List[Dict[str, Any]], tokenizer: Any, max_seq_length: int = 256) -> None:
         self.records = records
@@ -74,21 +53,47 @@ class Task1SFTDataset:
 
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         rec = self.records[idx]
-        messages = [
+        
+        # 1. Prompt messages (system + user)
+        prompt_messages = [
+            {"role": "system", "content": rec["instruction"]},
+            {"role": "user", "content": rec["input"]},
+        ]
+        prompt_text = self.tokenizer.apply_chat_template(
+            prompt_messages,
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        prompt_ids = self.tokenizer(prompt_text, add_special_tokens=False)["input_ids"]
+
+        # 2. Assistant response messages
+        full_messages = [
             {"role": "system", "content": rec["instruction"]},
             {"role": "user", "content": rec["input"]},
             {"role": "assistant", "content": rec["output"]},
         ]
-        text = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
-        enc = self.tokenizer(
-            text,
+        full_text = self.tokenizer.apply_chat_template(
+            full_messages,
+            tokenize=False,
+            add_generation_prompt=False,
+        )
+        full_enc = self.tokenizer(
+            full_text,
             max_length=self.max_seq_length,
             truncation=True,
             padding=False,
             return_tensors=None,
         )
-        enc["labels"] = enc["input_ids"].copy()
-        return enc
+        input_ids = full_enc["input_ids"]
+
+        # 3. Label construction with prompt masking (-100)
+        labels = input_ids.copy()
+        prompt_len = min(len(prompt_ids), len(labels))
+        for i in range(prompt_len):
+            labels[i] = -100
+
+        full_enc["labels"] = labels
+        return full_enc
 
 
 def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dict[str, Any]:
@@ -98,14 +103,12 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(" Target: Qwen/Qwen2.5-0.5B-Instruct | Task 1 JSON Extraction")
     print("=" * 68)
 
-    # 1. Load configuration
     cfg_file = Path(config_path)
     if not cfg_file.exists():
         raise FileNotFoundError(f"Configuration file missing: {cfg_file}")
     with cfg_file.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
-    # 2. Check PyTorch and CUDA environment
     import torch
     cuda_available = torch.cuda.is_available()
     device_name = torch.cuda.get_device_name(0) if cuda_available else "CPU (No CUDA device)"
@@ -120,7 +123,7 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     if not cuda_available:
         logger.warning("CUDA is not available. Training requires a GPU environment.")
 
-    # 3. Validate Task 1 Datasets
+    # Validate Task 1 Datasets
     print(f"\n[2/6] Validating Task 1 Datasets:")
     val_report = validate_training_datasets(
         train_file=cfg["data"]["train_file"],
@@ -137,7 +140,7 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     if not val_report["overall_valid"]:
         raise ValueError("Task 1 dataset validation failed. Cannot proceed with setup.")
 
-    # 4. Load Tokenizer (Cached locally, zero download)
+    # Load Tokenizer (Cached locally, zero download)
     print(f"\n[3/6] Loading Tokenizer:")
     from transformers import AutoTokenizer
     model_id = cfg["model"]["model_name_or_path"]
@@ -153,14 +156,13 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(f"  - Vocab Size:     {len(tokenizer)}")
     print(f"  - Max Seq Length: {cfg['data']['max_seq_length']}")
 
-    # 5. Load Base Model in FP16 on GPU and attach PEFT LoRA Config
+    # Load Base Model in FP16 on GPU and attach PEFT LoRA Config
     print(f"\n[4/6] Initializing Model & LoRA Adapter Configuration:")
     from transformers import AutoModelForCausalLM
     from peft import LoraConfig, get_peft_model, TaskType
 
     torch_dtype = torch.float16 if cfg["training"]["fp16"] and cuda_available else torch.float32
 
-    # Measure memory before model allocation
     if cuda_available:
         torch.cuda.empty_cache()
         mem_before = format_mb(torch.cuda.memory_allocated(0))
@@ -176,7 +178,6 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     if cfg["model"]["use_gradient_checkpointing"]:
         base_model.gradient_checkpointing_enable()
 
-    # Configure LoRA
     lora_params = cfg["lora"]
     peft_config = LoraConfig(
         r=lora_params["r"],
@@ -207,7 +208,6 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(f"  - Target Modules:       {lora_params['target_modules']}")
     print(f"  - Model VRAM Allocated: {model_vram_mb} MB")
 
-    # 6. Training Hyperparameters & Output Directory Plan
     train_cfg = cfg["training"]
     total_records = val_report["train"]["total_task1_loaded"]
     effective_batch_size = train_cfg["per_device_train_batch_size"] * train_cfg["gradient_accumulation_steps"]
@@ -216,7 +216,7 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(f"\n[5/6] Planned Training Execution Parameters:")
     print(f"  - Batch Size per Device:      {train_cfg['per_device_train_batch_size']}")
     print(f"  - Gradient Accumulation:      {train_cfg['gradient_accumulation_steps']}")
-    print(f"  - Effective Batch Size:       {train_cfg['per_device_train_batch_size'] * train_cfg['gradient_accumulation_steps']}")
+    print(f"  - Effective Batch Size:       {effective_batch_size}")
     print(f"  - Learning Rate:              {train_cfg['learning_rate']}")
     print(f"  - Total Epochs:               {train_cfg['num_train_epochs']}")
     print(f"  - Total Optimization Steps:   {total_train_steps:,}")
@@ -225,10 +225,11 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
 
     print(f"\n[6/6] Dry-Run Safety Check:")
     print("  [SUCCESS] Dry-run completed with zero optimizer steps and zero weight modifications.")
-    print("  [NOTICE] Actual training was NOT started. To execute training, provide the explicit '--train' argument.")
+    print("  [NOTICE] Actual training was NOT started.")
+    print("  To execute a 20-step smoke test, run: python scripts/train_lora.py --smoke-test")
+    print("  To execute full training, run:        python scripts/train_lora.py --train")
     print("=" * 68)
 
-    # Clean up GPU memory allocated during dry-run
     del peft_model
     del base_model
     if cuda_available:
@@ -245,14 +246,16 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
         "trainable_params": trainable_params,
         "total_params": all_params,
         "trainable_pct": trainable_pct,
-        "effective_batch_size": train_cfg["per_device_train_batch_size"] * train_cfg["gradient_accumulation_steps"],
+        "effective_batch_size": effective_batch_size,
         "max_seq_length": cfg["data"]["max_seq_length"],
     }
 
 
-def execute_training(config_path: str = "configs/lora_config.yaml") -> None:
-    """Executes actual LoRA training (invoked ONLY with explicit --train flag)."""
-    print("\n[WARNING] Executing ACTUAL LoRA Training...")
+def execute_training(
+    config_path: str = "configs/lora_config.yaml",
+    is_smoke_test: bool = False,
+) -> None:
+    """Executes LoRA training: 20-step smoke test OR full training."""
     cfg_file = Path(config_path)
     with cfg_file.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -270,10 +273,36 @@ def execute_training(config_path: str = "configs/lora_config.yaml") -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("Cannot train without an active CUDA GPU.")
 
-    # Load validated data
-    train_recs, _ = load_task1_dataset(cfg["data"]["train_file"])
-    val_recs, _ = load_task1_dataset(cfg["data"]["validation_file"])
+    mode_label = "20-Step Smoke Test" if is_smoke_test else "Full Stage A Training"
+    print("=" * 68)
+    print(f" Agriculture SLM: Commencing {mode_label}")
+    print("=" * 68)
 
+    # 1. Output directories
+    if is_smoke_test:
+        output_dir = "models/adapters/qwen2.5-0.5b-smoke-test"
+        logging_dir = "reports/training/logs_smoke_test"
+        max_steps = 20
+        eval_steps = 10
+        save_steps = 20
+        num_train_epochs = 1
+    else:
+        output_dir = cfg["training"]["output_dir"]
+        logging_dir = cfg["training"]["logging_dir"]
+        max_steps = -1
+        eval_steps = cfg["training"]["eval_steps"]
+        save_steps = cfg["training"]["save_steps"]
+        num_train_epochs = cfg["training"]["num_train_epochs"]
+
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    Path(logging_dir).mkdir(parents=True, exist_ok=True)
+
+    # 2. Load validated data
+    train_recs, train_rep = load_task1_dataset(cfg["data"]["train_file"])
+    val_recs, val_rep = load_task1_dataset(cfg["data"]["validation_file"])
+    print(f"Loaded Task 1 records: {len(train_recs)} train | {len(val_recs)} val")
+
+    # 3. Tokenizer
     model_id = cfg["model"]["model_name_or_path"]
     tokenizer = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
     if tokenizer.pad_token is None:
@@ -283,80 +312,132 @@ def execute_training(config_path: str = "configs/lora_config.yaml") -> None:
     train_dataset = Task1SFTDataset(train_recs, tokenizer, max_seq_length=max_len)
     val_dataset = Task1SFTDataset(val_recs, tokenizer, max_seq_length=max_len)
 
-    # Initialize model
-    base_model = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        torch_dtype=torch.float16,
-        device_map="auto",
-        local_files_only=True,
-    )
-    if cfg["model"]["use_gradient_checkpointing"]:
-        base_model.gradient_checkpointing_enable()
+    # 4. Initialize model & LoRA
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats(0)
 
-    lora_params = cfg["lora"]
-    peft_config = LoraConfig(
-        r=lora_params["r"],
-        lora_alpha=lora_params["lora_alpha"],
-        lora_dropout=lora_params["lora_dropout"],
-        bias=lora_params["bias"],
-        task_type=TaskType.CAUSAL_LM,
-        target_modules=lora_params["target_modules"],
-    )
-    model = get_peft_model(base_model, peft_config)
+    try:
+        base_model = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            torch_dtype=torch.float16,
+            device_map="auto",
+            local_files_only=True,
+        )
+        if cfg["model"]["use_gradient_checkpointing"]:
+            base_model.gradient_checkpointing_enable()
 
-    train_cfg = cfg["training"]
-    training_args = TrainingArguments(
-        output_dir=train_cfg["output_dir"],
-        logging_dir=train_cfg["logging_dir"],
-        learning_rate=train_cfg["learning_rate"],
-        per_device_train_batch_size=train_cfg["per_device_train_batch_size"],
-        per_device_eval_batch_size=train_cfg["per_device_eval_batch_size"],
-        gradient_accumulation_steps=train_cfg["gradient_accumulation_steps"],
-        num_train_epochs=train_cfg["num_train_epochs"],
-        warmup_ratio=train_cfg["warmup_ratio"],
-        weight_decay=train_cfg["weight_decay"],
-        logging_steps=train_cfg["logging_steps"],
-        eval_strategy=train_cfg["eval_strategy"],
-        eval_steps=train_cfg["eval_steps"],
-        save_strategy=train_cfg["save_strategy"],
-        save_steps=train_cfg["save_steps"],
-        save_total_limit=train_cfg["save_total_limit"],
-        fp16=train_cfg["fp16"],
-        seed=train_cfg["seed"],
-        dataloader_pin_memory=train_cfg["dataloader_pin_memory"],
-        report_to="none",
-    )
+        lora_params = cfg["lora"]
+        peft_config = LoraConfig(
+            r=lora_params["r"],
+            lora_alpha=lora_params["lora_alpha"],
+            lora_dropout=lora_params["lora_dropout"],
+            bias=lora_params["bias"],
+            task_type=TaskType.CAUSAL_LM,
+            target_modules=lora_params["target_modules"],
+        )
+        model = get_peft_model(base_model, peft_config)
 
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=train_dataset,
-        eval_dataset=val_dataset,
-        data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt", padding=True),
-    )
+        train_cfg = cfg["training"]
+        training_args = TrainingArguments(
+            output_dir=output_dir,
+            logging_dir=logging_dir,
+            learning_rate=train_cfg["learning_rate"],
+            per_device_train_batch_size=train_cfg["per_device_train_batch_size"],
+            per_device_eval_batch_size=train_cfg["per_device_eval_batch_size"],
+            gradient_accumulation_steps=train_cfg["gradient_accumulation_steps"],
+            num_train_epochs=num_train_epochs,
+            max_steps=max_steps,
+            warmup_ratio=train_cfg["warmup_ratio"] if max_steps == -1 else 0.0,
+            weight_decay=train_cfg["weight_decay"],
+            logging_steps=1 if is_smoke_test else train_cfg["logging_steps"],
+            eval_strategy="steps",
+            eval_steps=eval_steps,
+            save_strategy="steps",
+            save_steps=save_steps,
+            save_total_limit=1 if is_smoke_test else train_cfg["save_total_limit"],
+            fp16=train_cfg["fp16"],
+            seed=train_cfg["seed"],
+            dataloader_pin_memory=train_cfg["dataloader_pin_memory"],
+            report_to="none",
+        )
 
-    trainer.train()
+        data_collator = DataCollatorForSeq2Seq(
+            tokenizer,
+            pad_to_multiple_of=8,
+            return_tensors="pt",
+            padding=True,
+        )
 
-    # Save final adapter weights
-    out_dir = Path(train_cfg["output_dir"])
-    out_dir.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(out_dir)
-    tokenizer.save_pretrained(out_dir)
-    print(f"\n[COMPLETED] Adapter saved to: {out_dir}")
+        trainer = Trainer(
+            model=model,
+            args=training_args,
+            train_dataset=train_dataset,
+            eval_dataset=val_dataset,
+            data_collator=data_collator,
+        )
+
+        print("\nStarting execution loop...")
+        train_result = trainer.train()
+
+        # Measure peak memory
+        peak_vram_mb = format_mb(torch.cuda.max_memory_allocated(0))
+        reserved_vram_mb = format_mb(torch.cuda.max_memory_reserved(0))
+        print(f"\nExecution finished successfully!")
+        print(f"  - Peak Allocated VRAM: {peak_vram_mb} MB")
+        print(f"  - Peak Reserved VRAM:  {reserved_vram_mb} MB")
+
+        # Save adapter
+        model.save_pretrained(output_dir)
+        tokenizer.save_pretrained(output_dir)
+        print(f"  - Adapter successfully saved to: {output_dir}")
+
+        # Save metrics log
+        metrics_file = Path(output_dir) / "training_metrics.json"
+        with open(metrics_file, "w", encoding="utf-8") as f:
+            json.dump({
+                "mode": "smoke_test" if is_smoke_test else "full_training",
+                "max_steps": max_steps,
+                "global_step": trainer.state.global_step,
+                "final_train_loss": train_result.training_loss,
+                "peak_allocated_vram_mb": peak_vram_mb,
+                "peak_reserved_vram_mb": reserved_vram_mb,
+                "log_history": trainer.state.log_history,
+            }, f, indent=2)
+        print(f"  - Metrics log saved to: {metrics_file}")
+        print("=" * 68)
+
+    except torch.cuda.OutOfMemoryError as oom:
+        print(f"\n[FATAL ERROR] CUDA Out of Memory (OOM) encountered during {mode_label}.")
+        print("Peak memory before failure:")
+        print(f"  - Allocated: {format_mb(torch.cuda.memory_allocated(0))} MB")
+        print(f"  - Reserved:  {format_mb(torch.cuda.memory_reserved(0))} MB")
+        print("Try reducing sequence length or disabling gradient accumulation caching.")
+        torch.cuda.empty_cache()
+        sys.exit(1)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Stage A LoRA Training Setup and Runner")
     parser.add_argument("--config", default="configs/lora_config.yaml", help="Path to config YAML")
     parser.add_argument(
+        "--smoke-test",
+        action="store_true",
+        help="Execute a 20-step smoke test, saving to models/adapters/qwen2.5-0.5b-smoke-test/.",
+    )
+    parser.add_argument(
         "--train",
         action="store_true",
-        help="Explicitly execute training. When omitted, runs non-destructive dry-run validation.",
+        help="Execute full training to models/adapters/qwen2.5-0.5b-stage-a/.",
     )
     args = parser.parse_args()
 
-    if args.train:
-        execute_training(config_path=args.config)
+    if args.smoke_test and args.train:
+        raise ValueError("Cannot specify both --smoke-test and --train simultaneously.")
+
+    if args.smoke_test:
+        execute_training(config_path=args.config, is_smoke_test=True)
+    elif args.train:
+        execute_training(config_path=args.config, is_smoke_test=False)
     else:
         run_dry_run_validation(config_path=args.config)
 

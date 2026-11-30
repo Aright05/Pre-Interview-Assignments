@@ -57,6 +57,13 @@ def main():
             print(f"  • {k.replace('_', ' ').title():<32}: {v}")
 
     print("\n-----------------------------------------------------------------")
+    print("🔎 RETRIEVAL RESOLUTION (DOCUMENT VS PASSAGE):")
+    print("-----------------------------------------------------------------")
+    om = summary["overall_metrics"]
+    print(f"  • Document-Level Hit@1: {om.get('document_hit_at_1', 0)*100:6.2f}% | Hit@3: {om.get('document_hit_at_3', 0)*100:6.2f}%")
+    print(f"  • Passage-Level  Hit@1: {om.get('passage_hit_at_1', 0)*100:6.2f}% | Hit@3: {om.get('passage_hit_at_3', 0)*100:6.2f}%")
+
+    print("\n-----------------------------------------------------------------")
     print("🌐 BREAKDOWN BY LANGUAGE:")
     print("-----------------------------------------------------------------")
     print(f"{'Language':<10} | {'Total':<6} | {'Abstention Acc':<15} | {'Word Compliance':<16} | {'Hit@1':<8} | {'Hit@3':<8}")

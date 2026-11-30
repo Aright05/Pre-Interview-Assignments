@@ -100,7 +100,10 @@ class DocumentChunker:
             words = chunk_text.split()
             res = detect_language(chunk_text[:300])
             det_lang = res.language if hasattr(res, "language") else str(res)
-            if det_lang == "unknown":
+            # If detected as mixed or unknown, inherit the parent document's declared language
+            if det_lang in ("unknown", "mixed") and page.metadata.language:
+                det_lang = page.metadata.language
+            elif det_lang == "unknown":
                 det_lang = page.metadata.language
 
             meta_copy = page.metadata.model_copy()

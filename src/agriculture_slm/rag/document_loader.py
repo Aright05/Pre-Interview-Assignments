@@ -125,12 +125,14 @@ class DocumentLoader:
             page_meta = base_metadata.model_copy()
             page_meta.page = page_num
 
-            # Detect language if text is available
+            # Detect language if text is available, falling back to document registry language
             if not is_empty:
                 res = detect_language(norm_text[:500])
                 det_lang = res.language if hasattr(res, "language") else str(res)
-                if det_lang != "unknown":
+                if det_lang not in ("unknown", "mixed"):
                     page_meta.language = det_lang
+                elif base_metadata.language and base_metadata.language != "en":
+                    page_meta.language = base_metadata.language
 
             pages.append(
                 LoadedPage(
@@ -168,8 +170,10 @@ class DocumentLoader:
         if not is_empty:
             res = detect_language(norm_text[:500])
             det_lang = res.language if hasattr(res, "language") else str(res)
-            if det_lang != "unknown":
+            if det_lang not in ("unknown", "mixed"):
                 page_meta.language = det_lang
+            elif base_metadata.language:
+                page_meta.language = base_metadata.language
 
         return [
             LoadedPage(

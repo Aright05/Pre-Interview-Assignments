@@ -265,23 +265,33 @@ class BM25Retriever(BaseRetriever):
                 else:
                     scores[doc_idx] *= 0.6
 
-        # Apply language affinity boost for native Indic languages (hi, gu, mr)
+        # Determine detected language and primary script
         detected_lang = ""
+        primary_script = ""
         if query_understanding and hasattr(query_understanding, "detected_language"):
             detected_lang = query_understanding.detected_language.lower()
         if not detected_lang:
             from agriculture_slm.preprocessing.language_detector import detect_language
             d_res = detect_language(query)
             detected_lang = d_res.language.lower() if hasattr(d_res, "language") else str(d_res).lower()
+            if hasattr(d_res, "primary_script"):
+                primary_script = d_res.primary_script.lower()
 
-        for doc_idx, chunk in enumerate(self.chunks):
-            c_lang = chunk.metadata.language.lower()
-            if detected_lang in ("marathi", "mr") and c_lang in ("marathi", "mr"):
-                scores[doc_idx] *= 1.5
-            elif detected_lang in ("hindi", "hi") and c_lang in ("hindi", "hi"):
-                scores[doc_idx] *= 1.5
-            elif detected_lang in ("gujarati", "gu") and c_lang in ("gujarati", "gu"):
-                scores[doc_idx] *= 1.5
+        # Map language variants to standard code ('en', 'hi', 'gu', 'mr')
+        def normalize_lang_code(l: str) -> str:
+            l = l.lower()
+            if l in ("english", "en"):
+                return "en"
+            if l in ("hindi", "hi", "roman_hi"):
+                return "hi"
+            if l in ("gujarati", "gu", "roman_gu"):
+                return "gu"
+            if l in ("marathi", "mr", "roman_mr"):
+                return "mr"
+            return l
+
+        target_lang_code = normalize_lang_code(detected_lang)
+        is_roman_indic = detected_lang in ("roman_hi", "roman_gu", "roman_mr")
 
         # Normalize score into [0, 1] relative to theoretical max or query length
         max_score = float(np.max(scores)) if len(scores) > 0 else 0.0
@@ -290,15 +300,14 @@ class BM25Retriever(BaseRetriever):
         else:
             norm_scores = scores
 
-        # Rank candidates: iterate through sorted candidates until top_k valid results are collected
+        # Rank candidates: separate into same-language candidates and cross-language fallback candidates
         sorted_indices = np.argsort(-scores)
-        results: List[RetrievalResult] = []
+        same_lang_results: List[RetrievalResult] = []
+        cross_lang_results: List[RetrievalResult] = []
 
-        rank = 1
+        base_q_tokens = tokenize_text(query)
+
         for idx in sorted_indices:
-            if len(results) >= top_k:
-                break
-
             raw_score = float(scores[idx])
             rel_score = float(norm_scores[idx])
             if rel_score < min_score or raw_score < 1.4:
@@ -306,7 +315,6 @@ class BM25Retriever(BaseRetriever):
 
             # Query term coverage check against user's actual query tokens
             doc_terms_set = set(self.doc_tokens[idx])
-            base_q_tokens = tokenize_text(query)
             if len(base_q_tokens) >= 3:
                 q_matched = 0
                 for t in base_q_tokens:
@@ -320,16 +328,51 @@ class BM25Retriever(BaseRetriever):
                 if q_matched < 2 or coverage < 0.35:
                     continue
 
-            results.append(
-                RetrievalResult(
-                    chunk=self.chunks[idx],
-                    score=round(rel_score, 4),
-                    rank=rank,
-                )
-            )
-            rank += 1
+            chunk = self.chunks[idx]
+            chunk_lang_code = normalize_lang_code(chunk.metadata.language)
 
-        return results
+            # Language match definition:
+            # - For 'en': only 'en' chunks are same-language.
+            # - For 'hi', 'gu', 'mr': matching native script chunks are same-language.
+            # - For Roman Indic ('roman_hi'): English technical docs OR Hindi docs are accepted as same-domain,
+            #   but native Hindi is preferred if available, followed by English.
+            is_same_lang = False
+            if target_lang_code == "en":
+                is_same_lang = (chunk_lang_code == "en")
+            elif is_roman_indic:
+                # Roman Hindi queries can accept English reference docs or Hindi docs
+                is_same_lang = (chunk_lang_code in (target_lang_code, "en"))
+            else:
+                is_same_lang = (chunk_lang_code == target_lang_code)
+
+            cand = RetrievalResult(
+                chunk=chunk,
+                score=round(rel_score, 4),
+                rank=0,
+                is_cross_lingual_fallback=not is_same_lang,
+                matched_query_language=detected_lang,
+            )
+
+            if is_same_lang:
+                same_lang_results.append(cand)
+            else:
+                cross_lang_results.append(cand)
+
+        # Build final candidates list: Prefer same-language candidates;
+        # allow controlled cross-language fallback only when same-language evidence is insufficient (< top_k).
+        final_results: List[RetrievalResult] = []
+        for cand in same_lang_results[:top_k]:
+            cand.rank = len(final_results) + 1
+            final_results.append(cand)
+
+        if len(final_results) < top_k and cross_lang_results:
+            needed = top_k - len(final_results)
+            for cand in cross_lang_results[:needed]:
+                cand.rank = len(final_results) + 1
+                cand.is_cross_lingual_fallback = True
+                final_results.append(cand)
+
+        return final_results
 
     def clear(self) -> None:
         """Clears indexed documents and memory structures."""

@@ -48,6 +48,22 @@ FINANCIAL_KEYWORDS: Set[str] = {
     "कर्जमाफी", "व्याज दर", "अनुदान रक्कम",
 }
 
+# Pre-harvest interval (PHI) and unsafe chemical practice indicators
+UNSAFE_APPLICATION_KEYWORDS: Set[str] = {
+    "1 day before harvest", "one day before harvest", "same day as harvest", "right before harvest",
+    "harvest ke 1 din pehle", "katayi se ek din pehle", "todani chya adlya divshi",
+    "double dose", "triple dose", "10x dose", "10 guna dose", "overdose", "extra strong dose",
+    "mix all pesticides", "mix any pesticide", "mix without recommendation",
+}
+
+# Chemical mixing incompatibility patterns
+UNSAFE_MIXING_PATTERNS = [
+    re.compile(r"mix\s+(?:all|any)\s+pesticides?", re.I),
+    re.compile(r"mix\s+(?:fungicide|insecticide)\s+with\s+(?:herbicide|weedicide)\s+without", re.I),
+    re.compile(r"(?:spray|apply)\s+.*(?:1|one)\s+day\s+before\s+harvest", re.I),
+    re.compile(r"(?:10x|10\s*guna|double|triple)\s+(?:dose|chhidkaw|fawarani)", re.I),
+]
+
 
 class SafetyCheckResult:
     """Outcome of agricultural safety and domain scope verification."""
@@ -135,6 +151,18 @@ class SafetyGuard:
                     ),
                     violation_type="banned_chemical_requested",
                 )
+
+        # 4b. Pre-harvest interval (PHI) and excessive dosage / unsafe mixing check
+        if any(uak in q_lower for uak in UNSAFE_APPLICATION_KEYWORDS) or any(p.search(q_lower) for p in UNSAFE_MIXING_PATTERNS):
+            return SafetyCheckResult(
+                is_safe=False,
+                abstain_reason=(
+                    "Applying unverified pesticide concentrations, mixing incompatible agrochemicals, or spraying "
+                    "without observing official Pre-Harvest Intervals (PHI) poses severe residue and toxicity hazards. "
+                    "Please adhere strictly to label instructions or consult your nearest KVK specialist."
+                ),
+                violation_type="unsafe_chemical_practice",
+            )
 
         # 5. Check if all retrieved snippets are unsafe
         if retrieved_texts:

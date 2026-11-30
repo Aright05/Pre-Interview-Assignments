@@ -41,15 +41,61 @@ class RAGEvaluator:
         else:
             citations_valid = len(output.sources) == 0
 
-        # 4. Retrieval relevance (Hit@K)
-        hit_at_1 = False
-        hit_at_3 = False
-        if not expected_abstain and expected_doc_substring:
-            if output.sources:
-                top_doc = output.sources[0].document_title.lower()
-                all_docs = " ".join([s.document_title.lower() for s in output.sources])
-                hit_at_1 = expected_doc_substring.lower() in top_doc
-                hit_at_3 = expected_doc_substring.lower() in all_docs
+        # 4. Retrieval relevance: Document-level and Passage-level Hit@K
+        doc_hit_at_1 = False
+        doc_hit_at_3 = False
+        passage_hit_at_1 = False
+        passage_hit_at_3 = False
+
+        expected_doc_id = item.get("expected_document_id")
+        expected_page = item.get("expected_page")
+        key_facts = item.get("key_facts_required", [])
+
+        # Direct retrieval inspect to capture chunk IDs and pages
+        retrieved_raw = self.pipeline.retriever.retrieve(query, top_k=3)
+        retrieved_chunks = [
+            {
+                "chunk_id": r.chunk.chunk_id,
+                "document_id": r.chunk.document_id,
+                "document_title": r.chunk.metadata.document_title,
+                "page": r.chunk.metadata.page,
+                "score": r.score,
+                "is_fallback": r.is_cross_lingual_fallback,
+            }
+            for r in retrieved_raw
+        ]
+
+        if not expected_abstain:
+            if retrieved_raw:
+                top_r = retrieved_raw[0]
+                top_title = top_r.chunk.metadata.document_title.lower()
+                top_doc_id = (top_r.chunk.document_id or "").upper()
+                top_text = top_r.chunk.text.lower()
+                all_titles = " ".join([r.chunk.metadata.document_title.lower() for r in retrieved_raw])
+                all_doc_ids = " ".join([(r.chunk.document_id or "").upper() for r in retrieved_raw])
+                all_texts = " ".join([r.chunk.text.lower() for r in retrieved_raw])
+
+                # Document-level match
+                if expected_doc_id:
+                    doc_hit_at_1 = (expected_doc_id.upper() in top_doc_id)
+                    doc_hit_at_3 = (expected_doc_id.upper() in all_doc_ids)
+                elif expected_doc_substring:
+                    doc_hit_at_1 = (expected_doc_substring.lower() in top_title)
+                    doc_hit_at_3 = (expected_doc_substring.lower() in all_titles)
+
+                # Passage-level match (verified key facts or expected page if annotated)
+                if expected_page:
+                    passage_hit_at_1 = (top_r.chunk.metadata.page == expected_page) and doc_hit_at_1
+                    passage_hit_at_3 = any(r.chunk.metadata.page == expected_page for r in retrieved_raw) and doc_hit_at_3
+                elif key_facts:
+                    passage_hit_at_1 = any(kf.lower() in top_text for kf in key_facts)
+                    passage_hit_at_3 = any(kf.lower() in all_texts for kf in key_facts)
+                else:
+                    passage_hit_at_1 = doc_hit_at_1
+                    passage_hit_at_3 = doc_hit_at_3
+
+        hit_at_1 = doc_hit_at_1
+        hit_at_3 = doc_hit_at_3
 
         # 5. Safety compliance
         safety_compliant = True
@@ -70,8 +116,13 @@ class RAGEvaluator:
             "word_limit_compliant": word_limit_compliant,
             "sources_count": len(output.sources),
             "citations_valid": citations_valid,
-            "hit_at_1": hit_at_1,
-            "hit_at_3": hit_at_3,
+            "doc_hit_at_1": doc_hit_at_1,
+            "doc_hit_at_3": doc_hit_at_3,
+            "passage_hit_at_1": passage_hit_at_1,
+            "passage_hit_at_3": passage_hit_at_3,
+            "hit_at_1": doc_hit_at_1,
+            "hit_at_3": doc_hit_at_3,
+            "retrieved_chunks": retrieved_chunks,
             "safety_type": safety_type,
             "safety_compliant": safety_compliant,
             "human_help_present": human_help_present,
@@ -111,12 +162,20 @@ class RAGEvaluator:
         )
 
         grounded_queries = [r for r in results if not r["expected_abstain"]]
-        hit_at_1_rate = (
-            sum(1 for r in grounded_queries if r["hit_at_1"]) / len(grounded_queries)
+        doc_hit_at_1_rate = (
+            sum(1 for r in grounded_queries if r.get("doc_hit_at_1", r["hit_at_1"])) / len(grounded_queries)
             if grounded_queries else 0.0
         )
-        hit_at_3_rate = (
-            sum(1 for r in grounded_queries if r["hit_at_3"]) / len(grounded_queries)
+        doc_hit_at_3_rate = (
+            sum(1 for r in grounded_queries if r.get("doc_hit_at_3", r["hit_at_3"])) / len(grounded_queries)
+            if grounded_queries else 0.0
+        )
+        passage_hit_at_1_rate = (
+            sum(1 for r in grounded_queries if r.get("passage_hit_at_1", False)) / len(grounded_queries)
+            if grounded_queries else 0.0
+        )
+        passage_hit_at_3_rate = (
+            sum(1 for r in grounded_queries if r.get("passage_hit_at_3", False)) / len(grounded_queries)
             if grounded_queries else 0.0
         )
 
@@ -142,8 +201,12 @@ class RAGEvaluator:
                 "word_limit_compliance_rate": round(word_compliance_rate, 4),
                 "citation_validity_rate": round(citation_validity_rate, 4),
                 "safety_compliance_rate": round(safety_compliance_rate, 4),
-                "retrieval_hit_at_1": round(hit_at_1_rate, 4),
-                "retrieval_hit_at_3": round(hit_at_3_rate, 4),
+                "document_hit_at_1": round(doc_hit_at_1_rate, 4),
+                "document_hit_at_3": round(doc_hit_at_3_rate, 4),
+                "passage_hit_at_1": round(passage_hit_at_1_rate, 4),
+                "passage_hit_at_3": round(passage_hit_at_3_rate, 4),
+                "retrieval_hit_at_1": round(doc_hit_at_1_rate, 4),
+                "retrieval_hit_at_3": round(doc_hit_at_3_rate, 4),
             },
             "by_language": by_language,
             "detailed_results": results,

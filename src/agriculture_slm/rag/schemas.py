@@ -42,6 +42,8 @@ class RetrievalResult(BaseModel):
     chunk: DocumentChunk = Field(description="Retrieved document chunk")
     score: float = Field(description="Retrieval relevance score (BM25 / TF-IDF)")
     rank: int = Field(description="1-indexed rank among returned candidates")
+    is_cross_lingual_fallback: bool = Field(default=False, description="Whether this candidate is a cross-lingual fallback")
+    matched_query_language: Optional[str] = Field(default=None, description="Detected or matched query language")
 
 
 class RAGAnswerOutput(BaseModel):

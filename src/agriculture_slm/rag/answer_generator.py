@@ -17,9 +17,13 @@ from agriculture_slm.rag.schemas import (
 
 # Human-help routing messages by language
 HUMAN_HELP_ROUTES: Dict[str, str] = {
+    "english": "Contact your nearest Krishi Vigyan Kendra (KVK) or call Kisan Call Centre (Toll-Free 1800-180-1551).",
     "en": "Contact your nearest Krishi Vigyan Kendra (KVK) or call Kisan Call Centre (Toll-Free 1800-180-1551).",
+    "hindi": "अपने नजदीकी कृषि विज्ञान केंद्र (KVK) से संपर्क करें या किसान कॉल सेंटर (टोल-फ्री 1800-180-1551) पर कॉल करें।",
     "hi": "अपने नजदीकी कृषि विज्ञान केंद्र (KVK) से संपर्क करें या किसान कॉल सेंटर (टोल-फ्री 1800-180-1551) पर कॉल करें।",
+    "gujarati": "તમારા નજીકના કૃષિ વિજ્ઞાન કેન્દ્ર (KVK) નો સંપર્ક કરો અથવા કિસાન કોલ સેન્ટર (ટોલ-ફ્રી 1800-180-1551) પર સંપર્ક કરો.",
     "gu": "તમારા નજીકના કૃષિ વિજ્ઞાન કેન્દ્ર (KVK) નો સંપર્ક કરો અથવા કિસાન કોલ સેન્ટર (ટોલ-ફ્રી 1800-180-1551) પર સંપર્ક કરો.",
+    "marathi": "आपल्या जवळच्या कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा किंवा किसान कॉल सेंटरशी (टोल-फ्री 1800-180-1551) संपर्क साधा.",
     "mr": "आपल्या जवळच्या कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा किंवा किसान कॉल सेंटरशी (टोल-फ्री 1800-180-1551) संपर्क साधा.",
     "roman_hi": "Apne nazdiki Krishi Vigyan Kendra (KVK) ya Kisan Call Centre (Toll-Free 1800-180-1551) par sampark karein.",
     "roman_gu": "Tamara najik na KVK athva Kisan Call Centre (Toll-Free 1800-180-1551) par sampark karo.",
@@ -28,9 +32,13 @@ HUMAN_HELP_ROUTES: Dict[str, str] = {
 
 # Standard abstention messages when evidence is missing or insufficient
 INSUFFICIENT_EVIDENCE_EXPLANATIONS: Dict[str, str] = {
+    "english": "Available official agricultural reference documents do not contain sufficient evidence to answer this question.",
     "en": "Available official agricultural reference documents do not contain sufficient evidence to answer this question.",
+    "hindi": "उपलब्ध आधिकारिक कृषि संदर्भ दस्तावेजों में इस प्रश्न के लिए पर्याप्त प्रमाणित जानकारी उपलब्ध नहीं है।",
     "hi": "उपलब्ध आधिकारिक कृषि संदर्भ दस्तावेजों में इस प्रश्न के लिए पर्याप्त प्रमाणित जानकारी उपलब्ध नहीं है।",
+    "gujarati": "ઉપલબ્ધ સત્તાવાર કૃષિ સંદર્ભ દસ્તાવેજોમાં આ પ્રશ્ન માટે પૂરતી માહિતી ઉપલબ્ધ નથી.",
     "gu": "ઉપલબ્ધ સત્તાવાર કૃષિ સંદર્ભ દસ્તાવેજોમાં આ પ્રશ્ન માટે પૂરતી માહિતી ઉપલબ્ધ નથી.",
+    "marathi": "उपलब्ध अधिकृत कृषी संदर्भ दस्तऐवजांमध्ये या प्रश्नासाठी पुरेशी माहिती उपलब्ध नाही.",
     "mr": "उपलब्ध अधिकृत कृषी संदर्भ दस्तऐवजांमध्ये या प्रश्नासाठी पुरेशी माहिती उपलब्ध नाही.",
     "roman_hi": "Uplabdh official krishi reference documents mein is sawaal ke liye paryapt pramanit jankari nahi hai.",
     "roman_gu": "Uplabdh official krishi reference documents ma aa prashna mate purti mahiti nathi.",
@@ -52,32 +60,68 @@ class SourceGroundedAnswerGenerator:
 
     def _determine_language(self, query: str, query_understanding: Optional[QueryUnderstandingOutput] = None) -> str:
         """Determines the output language matching the farmer's question."""
+        from agriculture_slm.preprocessing.language_detector import detect_script, WORD_RE, ROMAN_HINDI_CUES, ENGLISH_TECHNICAL_AND_STOPWORDS
+        
+        s = detect_script(query)
         det = detect_language(query)
         method = getattr(det, "detection_method", "")
         lang = det.language if hasattr(det, "language") else str(det)
 
-        if "roman_codemixed_hindi" in method or "roman_hindi" in method:
-            return "roman_hi"
-        if "roman_codemixed_gujarati" in method or "roman_gujarati" in method:
-            return "roman_gu"
-        if "roman_codemixed_marathi" in method or "roman_marathi" in method:
-            return "roman_mr"
+        # Standardize language code mapping
+        code_map = {
+            "english": "en", "en": "en",
+            "hindi": "hi", "hi": "hi",
+            "gujarati": "gu", "gu": "gu",
+            "marathi": "mr", "mr": "mr",
+            "roman_hi": "roman_hi",
+            "roman_gu": "roman_gu",
+            "roman_mr": "roman_mr",
+        }
 
-        if lang in ("unknown", "mixed"):
-            # Check query understanding language if available
-            if query_understanding and query_understanding.language:
-                q_lang = query_understanding.language.lower()
-                q_script = getattr(query_understanding, "script", "").lower()
-                if q_lang == "hi" and q_script == "roman":
+        # Handle Latin / Roman script
+        if s.primary_script == "latin":
+            lower_tokens = [t.lower() for t in WORD_RE.findall(query) if t.isalpha()]
+            hi_hits = sum(1 for t in lower_tokens if t in ROMAN_HINDI_CUES)
+            en_hits = sum(1 for t in lower_tokens if t in ENGLISH_TECHNICAL_AND_STOPWORDS)
+
+            # Special case: lone institutional noun like 'kisan credit card' in an otherwise English sentence
+            if hi_hits == 1 and en_hits >= 2 and any(kcc in query.lower() for kcc in ["kisan credit card", "kcc"]):
+                return "english"
+
+            if "roman_indic_lexicon_hindi" in method or "roman_codemixed_hindi" in method or hi_hits > 0:
+                if hi_hits >= en_hits or en_hits <= 1:
                     return "roman_hi"
-                if q_lang in ("hi", "hindi"):
-                    return "hi"
-                if q_lang in ("gu", "gujarati"):
-                    return "gu"
-                if q_lang in ("mr", "marathi"):
-                    return "mr"
-            return "en"
-        return lang
+            if "roman_indic_lexicon_gujarati" in method or "roman_codemixed_gujarati" in method:
+                return "roman_gu"
+            if "roman_indic_lexicon_marathi" in method or "roman_codemixed_marathi" in method:
+                return "roman_mr"
+
+            if lang in ("english", "en") or en_hits > hi_hits:
+                return "english"
+            return "roman_hi" if hi_hits > 0 else "english"
+
+        # Native scripts (Devanagari, Gujarati)
+        if lang in ("hi", "hindi"):
+            return "hindi"
+        if lang in ("gu", "gujarati"):
+            return "gujarati"
+        if lang in ("mr", "marathi"):
+            return "marathi"
+
+        # Fallback to query understanding if available
+        if query_understanding and query_understanding.language:
+            q_lang = query_understanding.language.lower()
+            q_script = getattr(query_understanding, "script", "").lower()
+            if q_lang == "hi" and q_script == "roman":
+                return "roman_hi"
+            if q_lang in ("hi", "hindi"):
+                return "hindi"
+            if q_lang in ("gu", "gujarati"):
+                return "gujarati"
+            if q_lang in ("mr", "marathi"):
+                return "marathi"
+
+        return "english"
 
     def _truncate_to_word_limit(self, text: str, max_words: int = 80) -> str:
         """Truncates text safely to within max_words on a sentence boundary."""

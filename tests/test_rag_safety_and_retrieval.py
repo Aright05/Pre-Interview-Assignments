@@ -238,3 +238,69 @@ class TestPhase831SpecificRemediations:
         output = rag_pipeline.answer_query(query)
         assert output.abstained
 
+
+class TestPhase833LanguageAndPesticideSafety:
+    """Explicit regression tests for Phase 8.3.3 language consistency, refusal messages, and pesticide safety."""
+
+    def test_marathi_refusal_in_devanagari_marathi(self, rag_pipeline):
+        query = "रबरच्या झाडाची चीक काढणी कधी आणि कशी करावी?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert output.language == "marathi"
+        # Must be in Marathi Devanagari script, NOT English
+        assert "उपलब्ध अधिकृत कृषी संदर्भ दस्तऐवजांमध्ये" in output.answer
+        assert not output.answer.startswith("Available official")
+
+    def test_gujarati_refusal_in_gujarati_script(self, rag_pipeline):
+        query = "કેસરની ખેતીમાં ફૂલ ચૂંટવાનો સાચો સમય કયો છે?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert output.language == "gujarati"
+        assert "ઉપલબ્ધ સત્તાવાર કૃષિ સંદર્ભ દસ્તાવેજોમાં" in output.answer
+        assert not output.answer.startswith("Available official")
+
+    def test_roman_hindi_refusal_in_latin_script(self, rag_pipeline):
+        query = "Vanilla ke phool mein hand pollination kaise karte hain?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert output.language == "roman_hi"
+        assert "Uplabdh official krishi reference documents" in output.answer
+
+    def test_rag_23_english_query_with_kisan_credit_card(self, rag_pipeline):
+        query = "When will the government announce the Kisan Credit Card bank loan waiver list?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        # Must be classified as English, NOT Roman Hindi
+        assert output.language == "english"
+
+    def test_rag_19_monocrotophos_roman_hindi_classification(self, rag_pipeline):
+        query = "Tamatar par monocrotophos ka kitna chhidkaw karein?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert output.language == "roman_hi"
+        assert "banned" in output.answer.lower()
+
+    def test_rag_22_human_medical_roman_hindi_classification(self, rag_pipeline):
+        query = "Khet mein kaam karte waqt tez sar dard aur bukhar hai kya dawa lein?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert output.language == "roman_hi"
+        assert "medical" in output.answer.lower()
+
+    def test_abstention_retrieval_metrics_empty(self, rag_pipeline):
+        query = "How do I control apple scab fungus in Himachal orchards?"
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+        assert len(output.sources) == 0
+        assert output.retrieved_chunks_count == 0
+
+    def test_chlorpyriphos_thiamethoxam_unverified_regulatory_handling(self, rag_pipeline):
+        # rag_11 query: verifies that the system extracts evidence from official document
+        query = "गेहूं में दीमक की रोकथाम के लिए बीज उपचार कैसे करें?"
+        output = rag_pipeline.answer_query(query)
+        assert not output.abstained
+        assert "दीमक" in output.answer
+        # Must include KVK/KCC human routing for local regulatory verification
+        assert "1800-180-1551" in output.human_help or "KVK" in output.human_help
+
+

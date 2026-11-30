@@ -36,8 +36,8 @@ class DocumentChunker:
 
         units: List[str] = []
         for p in paragraphs:
-            # Split on period, danda (।), double danda (॥), exclamation or question mark
-            sentences = re.split(r"(?<=[.।॥!?\n])\s+", p)
+            # Split on period (not immediately following a digit like '1.', '2.'), danda (।), double danda (॥), exclamation or question mark
+            sentences = re.split(r"(?<=[.।॥!?\n])(?<!\b\d\.)\s+", p)
             for s in sentences:
                 s_clean = s.strip()
                 if s_clean:

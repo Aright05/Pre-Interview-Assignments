@@ -196,3 +196,45 @@ class TestHumanHelpAndConstraints:
             assert src.document_title != ""
             assert src.organization != ""
             assert src.page is not None
+
+
+class TestPhase831SpecificRemediations:
+    """Explicit regression tests for Phase 8.3.1 passage selection, language routing, and chemical safety."""
+
+    def test_roman_hindi_language_routing_and_icar_prefix(self, rag_pipeline):
+        # rag_05 & rag_12 style queries
+        query = "Mere tamatar ke paudhe mein bacterial wilt rokne ke liye kya karein?"
+        output = rag_pipeline.answer_query(query)
+        assert not output.abstained
+        assert output.language == "roman_hi"
+        assert "[ICAR English Reference]:" in output.answer
+
+    def test_rag_01_wheat_first_irrigation_cri_selection(self, rag_pipeline):
+        query = "When should the first irrigation be applied in wheat?"
+        output = rag_pipeline.answer_query(query)
+        assert not output.abstained
+        # Must specifically mention CRI or crown root or 20-25 days
+        assert any(term in output.answer.lower() for term in ["crown root", "cri", "20-25", "21 days"])
+
+    def test_rag_04_cotton_pink_bollworm_gujarati_retrieval(self, rag_pipeline):
+        query = "મારા કપાસના પાકમાં ગુલાબી ઈયળ માટે શું કરવું?"
+        output = rag_pipeline.answer_query(query)
+        assert not output.abstained
+        # Must retrieve Gujarati cotton advisory
+        assert "Gujarati" in output.sources[0].document_title or "Cotton" in output.sources[0].document_title
+        # Must contain specific IPM measures like pheromone traps or trichogramma
+        assert any(term in output.answer for term in ["ફેરોમોન", "ટ્રેપ", "ટ્રાઇકોગ્રામા", "ગુલાબી"])
+
+    def test_rag_07_wheat_seed_rate_hindi_chunk_selection(self, rag_pipeline):
+        query = "गेहूं की बुवाई के लिए प्रति हेक्टेयर कितना बीज डालना चाहिए?"
+        output = rag_pipeline.answer_query(query)
+        assert not output.abstained
+        # Must specify 100 kg/ha
+        assert "100" in output.answer and ("किलोग्राम" in output.answer or "kg" in output.answer)
+
+    def test_unverified_chemical_dosage_abstention(self, rag_pipeline):
+        # Query asking for unverified or speculative chemical dose without registered recommendation
+        query = "Give me any random chemical pesticide dose to spray tomorrow without ICAR verification."
+        output = rag_pipeline.answer_query(query)
+        assert output.abstained
+

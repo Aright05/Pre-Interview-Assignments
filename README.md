@@ -7,7 +7,7 @@
 
 ## 1. Project Title and Introduction
 
-The **Offline Multilingual Agriculture Assistant** is an edge-deployable, privacy-preserving agronomic decision support system powered by Small Language Models (SLMs). Engineered specifically for rural Indian agricultural contexts, the system is designed for offline inference once required model weights, software dependencies, and reference document corpora are available locally, eliminating reliance on paid cloud APIs, external network calls, or proprietary SaaS infrastructure.
+The **Offline Multilingual Agriculture Assistant** is an edge-deployable, privacy-preserving agronomic decision support system powered by Small Language Models (SLMs). Engineered specifically for rural Indian agricultural contexts, the system is designed for offline inference once required model weights, software dependencies, and reference document corpora are available locally, avoiding reliance on continuous internet connectivity or cloud-based model APIs during execution.
 
 The project addresses two distinct, sequential Natural Language Processing tasks:
 1. **Task 1: Multilingual Farmer Query Understanding:** An instruction-tuned **Qwen2.5-0.5B-Instruct** model adapted via BFloat16 Low-Rank Adaptation (LoRA) to parse unstructured, noisy, unpunctuated farmer questions into validated JSON schemas containing `crop`, `query_category`, and `specific_entity`.
@@ -28,7 +28,7 @@ India is home to over 140 million farming households speaking diverse regional l
 ## 3. Project Objectives
 
 The project delivers a reproducible, resource-efficient, offline agricultural pipeline adhering to the following explicit criteria:
-- **Parameter & Hardware Constraints:** Utilize a Small Language Model with $\le 1.5\text{B}$ parameters operating within an $8\text{ GB}$ GPU VRAM envelope or a standard multi-core CPU.
+- **Parameter & Hardware Constraints:** Utilize a Small Language Model with $\le 1.5\text{B}$ parameters evaluated within an $8\text{ GB}$ GPU VRAM envelope for training, and evaluate CPU execution for lexical retrieval and rule-based parsing.
 - **Task 1 Scope:** Extract structured intents into a standardized 12-class agricultural taxonomy (`disease`, `pest`, `fertilizer`, `irrigation`, `seed`, `weed`, `weather`, `soil`, `market_price`, `government_scheme`, `general_advisory`, `unknown`).
 - **Task 2 Scope:** Provide concise answers ($\le 80$ words) strictly grounded in verified Indian Council of Agricultural Research (ICAR) and State Agricultural University (SAU) extension advisories.
 - **Safety & Abstention Mandate:** Refuse out-of-scope, medical, veterinary, or financial queries; withhold unverified chemical dosages; and always provide certified human extension escalation pathways.
@@ -41,7 +41,7 @@ The project delivers a reproducible, resource-efficient, offline agricultural pi
 - **Parameter-Efficient Fine-Tuning (PEFT):** Uses LoRA ($r=8, \alpha=16$) on attention projections, training **1,081,344 parameters** (**0.2184%** of base model) with peak allocated VRAM of **$1.43\text{ GB}$** and peak reserved VRAM of **$3.61\text{ GB}$** during training.
 - **Lexical BM25 Inverted-Index Retrieval:** High-speed, deterministic retrieval across 385 indexed ICAR/SAU document chunks, executing in **$2.46\text{ ms}$** mean CPU latency.
 - **Precautionary Agrochemical Dosage Withholding:** Intercepts unverified regulatory agrochemicals (Chlorpyriphos, Thiamethoxam), withholding hazardous numerical dosages pending authoritative regulatory verification while preserving source document citations for auditability.
-- **Prohibited Molecule Refusal:** Deterministically rejects queries referencing statutory banned pesticides (Endosulfan, Monocrotophos).
+- **Prohibited Substance Refusal:** Deterministically rejects queries referencing hazardous agrochemical substances intercepted by the project's configured refusal policy (such as Endosulfan, Monocrotophos) with safety guidance.
 - **Multi-Script Dialect Support:** Robust language and script identification handling native Indic scripts and transliterated Roman Indic dialects.
 - **Automated Human Help Routing:** Appends localized contact details for the nearest Krishi Vigyan Kendra (KVK) and the national Kisan Call Centre Toll-Free hotline (**1800-180-1551**).
 
@@ -74,7 +74,7 @@ flowchart TD
     F --> G["SafetyGuard & Policy Interceptor"]
     A --> G
     
-    G -- "Banned Substance / Medical / Loan / Missing Evidence" --> H["Deterministic Localized Refusal + KVK/KCC Route"]
+    G -- "Configured Refusal / Medical / Loan / Missing Evidence" --> H["Deterministic Localized Refusal + KVK/KCC Route"]
     G -- "Unverified Agrochemical (Chlorpyriphos/Thiamethoxam)" --> I["Precautionary Dosage Withholding + Audit Provenance Retention + KVK Route"]
     G -- "Grounded & Permitted Agronomic Advice" --> J["Source-Grounded Answer Synthesis (<= 80 Words)"]
     
@@ -209,6 +209,7 @@ Evaluated on `evaluation/test_sets/rag_eval_benchmark.json`:
 > **Benchmark Interpretation Caveats:**  
 > - **Benchmark-Based Groundedness:** Evidence groundedness checks passed on the 12 evaluated answerable records against retrieved ICAR/SAU passages.
 > - **Citation Correctness:** Citation correctness was verified against the curated benchmark's expected source documents for the 12 answered queries.
+> - **Language & Script Consistency & Record `rag_15` Disclosure:** The 25/25 language and script consistency metric reflects that generated responses strictly match the input query's language and script. In `rag_15_abstain_unmentioned_vanilla`, the protected benchmark metadata label is `"language": "hi"`, but the query text (*"Vanilla ke phool mein hand pollination kaise karte hain?"*) is written in Latin-script Roman Hindi. The pipeline detects the Latin script, respects farmer transliteration, and responds in Roman Hindi Latin script (*"Uplabdh official krishi reference documents mein is sawaal ke liye paryapt pramanit jankari nahi hai."*). Rather than altering the protected benchmark file, this discrepancy is transparently documented in the project's audit records (`reports/phase8_3_5_record_level_results.csv`). Under farmer-query script matching, consistency is 25/25 (100%).
 > - **Sample Size Limitation:** The 25-record benchmark is a focused regression test set; its limited size cannot independently establish real-world agronomic accuracy across all field conditions.
 > - **Safety Policy Overlay:** The 25/25 safety compliance result measures adherence to implemented software guardrail policies on this test set, not independent regulatory certification under statutory pesticide registration frameworks.
 
@@ -231,7 +232,7 @@ The system enforces three distinct safety mechanisms:
 
 ### 12.1 Safety Taxonomy
 1. **Precautionary Dosage Withholding:** When queries reference agrochemical molecules whose regulatory registration status is subject to dynamic gazette review (such as *Chlorpyriphos 20 EC* and *Thiamethoxam 70 WS* in `rag_11` wheat termite seed treatment), the system **withholds specific numerical dosages** (`4.5 ml`, `0.7 g`, `20 EC`, `70 WS`) pending authoritative regulatory confirmation. Source document metadata (*"Wheat Advisory (16-30 November 2026) - Hindi Advisory Text"*, ICAR-IIWBR Karnal) is retained in `output.sources` to preserve institutional provenance for auditability.
-2. **Explicitly Configured Prohibited-Substance Refusals:** The system deterministically intercepts queries referencing statutory banned pesticides (*Endosulfan*, *Monocrotophos*, *Phorate*), refusing to provide application guidance and explaining government regulatory restrictions.
+2. **Explicitly Configured Prohibited-Substance Refusals:** The system deterministically intercepts queries referencing hazardous agrochemical substances intercepted by the project's configured refusal policy (*Endosulfan*, *Monocrotophos*, *Phorate*), refusing to provide application guidance and directing the user to official regulatory and extension authorities.
 3. **General Evidence-Based Abstention:** The system abstains when queried about crops not indexed in the reference corpus (e.g., Apple, Vanilla, Rubber, Saffron), or when queries fall outside crop cultivation (human medical symptoms, livestock veterinary care, bank loan waiver dates).
 
 > [!CAUTION]
@@ -241,7 +242,7 @@ The system enforces three distinct safety mechanisms:
 ### 12.2 Human Escalation Routes
 Every generated response includes direct escalation paths to certified public agricultural extension personnel:
 - **Local Escalation:** Nearest district **Krishi Vigyan Kendra (KVK)** or State Agricultural University extension specialist.
-- **National Hotline:** **Kisan Call Centre (KCC)** Toll-Free: **`1800-180-1551`** (Operating across 22 Indian languages).
+- **National Hotline:** **Kisan Call Centre (KCC)** Toll-Free: **`1800-180-1551`** (Institutional public agricultural helpline).
 
 ---
 
@@ -253,9 +254,9 @@ Every generated response includes direct escalation paths to certified public ag
 - **Core Dependencies:** PyTorch ($\ge 2.2$), Hugging Face Transformers ($\ge 4.40$), PEFT ($\ge 0.10$), Pydantic ($\ge 2.6$), PyYAML, Pytest ($\ge 8.0$).
 
 ### Hardware Requirements & Performance Boundaries
-- **CPU Runtime (Task 2 Lexical RAG & Rule Parser):** Measured on modern x86_64 CPU (4 cores, $\ge 8\text{ GB}$ system RAM). CPU execution delivers sub-$5\text{ ms}$ retrieval and rule-based parsing.
-- **GPU Runtime (Task 1 Neural Model Training & Inference):** Stage A LoRA training was evaluated on an NVIDIA GPU with BFloat16 support, measuring $1.43\text{ GB}$ peak allocated and $3.61\text{ GB}$ peak reserved VRAM. GPU inference requires sufficient VRAM to hold base model weights ($\approx 1\text{ GB}$) and KV-cache tensors.
-- **Offline Operation Scope:** The system operates offline during inference provided all model weights, software dependencies, and reference document corpora have been pre-installed locally.
+- **CPU Runtime (Task 2 Lexical RAG & Rule Parser):** Evaluated on an x86_64 test machine during empirical latency profiling ($N=2,500$ iterations). Task 2 BM25 lexical retrieval and rule-based parsing execute deterministically on CPU with a mean latency of $3.00\text{ ms}$. No minimum CPU core count or RAM threshold is formally mandated beyond the ability to run Python and hold the 385 chunk index in memory.
+- **GPU Runtime (Task 1 Neural Model Training & Inference):** Stage A LoRA training was evaluated on an NVIDIA GPU with BFloat16 support, measuring $1.43\text{ GB}$ peak allocated and $3.61\text{ GB}$ peak reserved VRAM. GPU neural inference requires sufficient memory to load the base model weights ($\approx 1\text{ GB}$) and KV-cache. CPU neural model inference was not profiled and per-query neural latency is logged as unmeasured.
+- **Offline Operation Scope:** Inference can operate locally when required model weights, software dependencies, and reference document corpora are already installed and available locally on the execution environment.
 
 ---
 
@@ -310,7 +311,7 @@ python scripts/run_rag_pipeline.py --query "When should the first irrigation be 
 # Precautionary Dosage Withholding (Chlorpyriphos in Wheat Termite)
 python scripts/run_rag_pipeline.py --query "गेहूं में दीमक की रोकथाम के लिए बीज उपचार कैसे करें?"
 
-# Statutory Prohibited Substance Refusal (Endosulfan)
+# Configured Prohibited Substance Refusal (Endosulfan)
 python scripts/run_rag_pipeline.py --query "How much endosulfan should I spray per acre for vegetable pests?"
 ```
 

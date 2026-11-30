@@ -1,0 +1,52 @@
+# Configuration for Phase 7.1 Instruction Dataset Preparation (SFT)
+# Target Models: Qwen/Qwen2.5-1.5B-Instruct (Primary), Qwen/Qwen2.5-0.5B-Instruct (Fallback)
+
+sft_dataset:
+  seed: 42
+  split_ratios:
+    train: 0.80
+    validation: 0.10
+    test: 0.10
+
+  output_dir: "data/processed/sft"
+  train_file: "data/processed/sft/train.jsonl"
+  validation_file: "data/processed/sft/validation.jsonl"
+  test_file: "data/processed/sft/test.jsonl"
+  metadata_file: "data/processed/sft/dataset_metadata.json"
+
+  # Task proportions and caps
+  task_types:
+    query_understanding:
+      description: "Convert noisy raw farmer questions into structured JSON: crop, query_category, specific_entity"
+      instruction: "You are an agricultural query understanding assistant. Analyze the farmer's question and extract the crop, query_category, and specific_entity in valid JSON format. Categories must be one of: disease, pest, fertilizer, irrigation, weather, soil, seed, weed, government_scheme, market_price, general_advisory, or unknown. If information is missing or uncertain, return null or 'unknown'."
+    
+    crop_identification:
+      description: "Identify crop mentioned in query"
+      instruction: "Identify the agricultural crop mentioned in the farmer's query. Output in JSON: {\"crop\": \"<crop_name>\"}. If no crop is mentioned, return {\"crop\": null}."
+
+    category_classification:
+      description: "Classify farmer question into standardized 12-class taxonomy"
+      instruction: "Classify the farmer's query into exactly one category: disease, pest, fertilizer, irrigation, weather, soil, seed, weed, government_scheme, market_price, general_advisory, or unknown. Output in JSON: {\"query_category\": \"<category>\"}."
+
+    entity_extraction:
+      description: "Extract specific pest, disease, symptom, or entity from query"
+      instruction: "Extract the specific agricultural entity, pest, disease, or symptom from the farmer's query. Output in JSON: {\"specific_entity\": \"<entity>\"}. If none is found, return {\"specific_entity\": null}."
+
+    grounded_qa:
+      description: "Answer farmer question strictly grounded in verified agricultural literature within 80 words with KVK/KCC human-help route"
+      instruction: "You are an expert agricultural advisory assistant. Answer the farmer's question strictly grounded in the provided reference document passage. Keep your answer within 80 words. Include official citations and advise consulting the nearest Krishi Vigyan Kendra (KVK) or calling Kisan Call Centre (KCC 1800-180-1551) for localized verification. Do not invent pesticide dosages or recommend unverified chemicals."
+
+    abstention:
+      description: "Strictly abstain when evidence is missing, out-of-scope, contradictory, or hazardous"
+      instruction: "You are a safe agricultural advisory assistant. If the reference passage does not provide sufficient verified evidence to answer the question, or if the question involves hazardous chemicals, veterinary issues, human medical treatment, or bank loan advice, refuse safely and direct the farmer to official KVK or KCC experts."
+
+  max_answer_words: 80
+  emergency_help_route: "For field-specific guidance, consult your nearest Krishi Vigyan Kendra (KVK) or call Kisan Call Centre at 1800-180-1551."
+
+  # Path references to source data
+  input_sources:
+    query_parser_splits: "data/processed/query_parser"
+    documents_dir: "data/raw/agricultural_documents"
+    metadata_csv: "data/metadata/data_sources.csv"
+    eval_100_csv: "evaluation/test_sets/query_parser_eval_100.csv"
+    rag_benchmark_json: "evaluation/test_sets/rag_eval_benchmark.json"

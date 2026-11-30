@@ -65,6 +65,7 @@ CROSS_LINGUAL_SYNONYMS: Dict[str, List[str]] = {
     "smut": ["smut", "loose smut", "kangiari", "कंगियारी", "काजळी"],
     "wilt": ["wilt", "bacterial wilt", "विल्ट", "ralstonia"],
     "blight": ["blight", "leaf blight", "झुलसा", "jhulsa"],
+    "blast": ["blast", "leaf blast", "ब्लास्ट", "करपा", "karpa", "magnaporthe", "pyricularia"],
     "bollworm": ["bollworm", "pink bollworm", "ગુલાબી ઈયળ", "gulabi kida", "pectinophora"],
     "aphid": ["aphid", "aphids", "moho", "molo", "मोहो", "मावा", "મોલો-મસી"],
     "whitefly": ["whitefly", "safed makhi", "सफेद मक्खी", "સફેદ માખી", "bemisia"],
@@ -161,14 +162,17 @@ class BM25Retriever(BaseRetriever):
 
         self.avg_doc_len = total_tokens / self.num_docs if self.num_docs > 0 else 0.0
 
-        # Discover which crops actually exist in the indexed corpus
+        # Discover which crops actually exist as primary subjects in the indexed corpus
         self.indexed_crops = set()
-        for canon_crop, syns in CROSS_LINGUAL_SYNONYMS.items():
-            if any(s.lower() in corpus_vocab for s in syns):
-                self.indexed_crops.add(canon_crop)
-        for extra in ("cauliflower", "cabbage", "brinjal", "eggplant", "okra", "bhendi"):
-            if extra in corpus_vocab:
-                self.indexed_crops.add(extra)
+        for chunk in self.chunks:
+            title_lower = chunk.metadata.document_title.lower()
+            for canon_crop, syns in CROSS_LINGUAL_SYNONYMS.items():
+                if canon_crop in title_lower or any(s in title_lower for s in syns):
+                    self.indexed_crops.add(canon_crop)
+            if "vegetable" in title_lower:
+                self.indexed_crops.update([
+                    "tomato", "brinjal", "eggplant", "chilli", "cauliflower", "cabbage", "okra", "bhendi"
+                ])
 
         # Precompute Robertson-Spärck Jones IDF
         self.idf = {}

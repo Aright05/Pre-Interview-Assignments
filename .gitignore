@@ -84,3 +84,15 @@ reports/**
 *~
 .DS_Store
 Thumbs.db
+# Python virtual environments
+.venv/
+.venv-gpu/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IDE files
+.vscode/

@@ -1,0 +1,54 @@
+# LoRA Fine-Tuning Configuration for Stage A (Task 1 Query Understanding & Extraction)
+# Model: Qwen/Qwen2.5-0.5B-Instruct
+# Target Hardware: NVIDIA GeForce RTX 3050 Laptop GPU (6 GB VRAM) on Windows
+
+model:
+  model_name_or_path: "Qwen/Qwen2.5-0.5B-Instruct"
+  torch_dtype: "float16"
+  use_gradient_checkpointing: true
+  trust_remote_code: true
+
+lora:
+  r: 8
+  lora_alpha: 16
+  lora_dropout: 0.05
+  bias: "none"
+  task_type: "CAUSAL_LM"
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+
+data:
+  train_file: "data/processed/sft_v2/train.jsonl"
+  validation_file: "data/processed/sft_v2/validation.jsonl"
+  max_seq_length: 256
+  allowed_task_types:
+    - "query_understanding"
+    - "crop_identification"
+    - "category_classification"
+    - "entity_extraction"
+  excluded_task_types:
+    - "grounded_qa"
+    - "abstention"
+
+training:
+  output_dir: "models/adapters/qwen2.5-0.5b-stage-a"
+  logging_dir: "reports/training/logs"
+  learning_rate: 0.0002
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  gradient_accumulation_steps: 8
+  num_train_epochs: 1
+  warmup_ratio: 0.03
+  weight_decay: 0.01
+  logging_steps: 50
+  eval_strategy: "steps"
+  eval_steps: 250
+  save_strategy: "steps"
+  save_steps: 500
+  save_total_limit: 2
+  fp16: true
+  seed: 42
+  dataloader_pin_memory: false

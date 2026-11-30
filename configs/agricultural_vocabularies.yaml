@@ -278,6 +278,9 @@ category_patterns:
   disease:
     confidence: 0.90
     patterns:
+      - pattern: "(?:leaf\\s*blast|blast|ब्लास्ट)"
+        entity: "blast"
+        confidence: 0.95
       - pattern: "(?:yellow\\s*rust|पीला\\s*रतुआ|पिवळा\\s*तांबेरा)"
         entity: "yellow rust"
         confidence: 0.95

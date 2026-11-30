@@ -1,0 +1,39 @@
+# Configuration for Phase 7.8 Three-Way SLM Query Understanding Evaluation
+# Benchmarking:
+# 1. Base Model (Qwen/Qwen2.5-0.5B-Instruct)
+# 2. Fine-Tuned Model (Qwen/Qwen2.5-0.5B-Instruct + Stage A LoRA)
+# 3. Rule-Based Query Parser Baseline
+
+dataset:
+  benchmark_file: "evaluation/test_sets/query_parser_eval_100.csv"
+  output_dir: "evaluation/results/phase7_8_2"
+  input_column: "cleaned_query"
+  raw_input_column: "original_query"
+  crop_column: "crop"
+  query_type_column: "query_type"
+  query_category_column: "query_category"
+  record_id_column: "record_id"
+  language_column: "language"
+  script_column: "script_type"
+
+protocol:
+  contaminated_record_ids:
+    - "KCC_00009538"
+  expected_counts:
+    total_records: 100
+    contaminated_records: 1
+    missing_intent_records: 7
+    primary_crop_eval_records: 99
+    primary_category_eval_records: 92
+
+models:
+  base_model_id: "Qwen/Qwen2.5-0.5B-Instruct"
+  adapter_dir: "models/adapters/qwen2.5-0.5b-stage-a"
+  device: "cuda"
+  torch_dtype: "bfloat16"
+
+generation:
+  max_new_tokens: 64
+  do_sample: false
+  temperature: 0.0
+  system_instruction: "You are an agricultural query understanding assistant. Analyze the farmer's question and extract the crop, query_category, and specific_entity in valid JSON format. Categories must be one of: disease, pest, fertilizer, irrigation, weather, soil, seed, weed, government_scheme, market_price, general_advisory, or unknown. If information is missing or uncertain, return null or 'unknown'."

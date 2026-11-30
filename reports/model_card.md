@@ -1,54 +1,42 @@
 # Model Card: Qwen2.5-0.5B-Instruct-Agriculture-Stage-A
 
-**Model Identifier:** `Qwen2.5-0.5B-Instruct-Agriculture-Stage-A`  
-**Base Model:** `Qwen/Qwen2.5-0.5B-Instruct` (494M parameters, Alibaba Cloud)  
-**Adapter Type:** Parameter-Efficient Fine-Tuning (PEFT) via LoRA  
-**Artifact Directory:** `models/adapters/qwen2.5-0.5b-stage-a/`  
-**Domain & Task:** Task 1: Multilingual Farmer Query Understanding (JSON Intent Extraction)  
-**Release Status:** **Research Prototype (Pre-Interview Assignment Submission)**  
+**Identifier:** `Qwen2.5-0.5B-Instruct-Agriculture-Stage-A` | **Base:** `Qwen/Qwen2.5-0.5B-Instruct` (494M)  
+**Adapter:** LoRA PEFT (`models/adapters/qwen2.5-0.5b-stage-a/`) | **Status:** Research Prototype  
+**Task:** Task 1 Multilingual Farmer Query Intent Parsing (JSON Extraction)  
 
 ---
 
 ## 1. Intended Use & Integration Boundary
-
-- **Primary Use:** Extracts structured JSON schemas (`crop`, `query_category`, `specific_entity`) from noisy, unpunctuated multilingual farmer inquiries in **Hindi**, **Gujarati**, **Marathi**, and **transliterated Roman Indic scripts (Hinglish, Gujlish, Marlish)**.
-- **Architectural Integration Boundary:** This model card documents the fine-tuned Stage A LoRA adapter developed and evaluated for Task 1. The interactive CLI demo (`scripts/run_rag_pipeline.py`) currently runs via the deterministic `RuleBasedQueryParser` for sub-$5\text{ ms}$ CPU performance. Direct neural adapter coupling into Task 2 RAG remains an architectural pathway.
-- **Deployment Scope:** Edge devices, local kiosks, or rural advisory servers without continuous internet access once weights are stored locally.
+- **Primary Use:** Extracts structured JSON (`crop`, `query_category`, `specific_entity`) from noisy multilingual farmer queries in Hindi, Gujarati, Marathi, and transliterated Roman Indic (Hinglish, Gujlish, Marlish).
+- **Integration Boundary:** Documents the Stage A LoRA adapter for Task 1. The interactive CLI demo (`scripts/run_rag_pipeline.py`) uses deterministic `RuleBasedQueryParser` for sub-5 ms CPU speed; direct neural coupling is an architectural pathway. Directory `app/` is an initial stub (`__init__.py`); no web UI is implemented.
+- **Scope:** Offline edge kiosks, mobile devices, and local servers without cloud dependency once weights are stored locally.
 
 ---
 
 ## 2. Out-of-Scope & Prohibited Applications
-
-- **Direct Chemical Prescriptions:** The model extracts entities only; it does **not** validate chemical safety or generate dosage prescriptions.
-- **Medical & Veterinary Inquiries:** Prohibited from diagnosing human medical symptoms or livestock veterinary conditions.
-- **Financial & Legal Advice:** Prohibited from interpreting loan waiver policies, subsidies, or land tenure laws.
-- **Regulatory Status:** This research prototype is **not** a certified agricultural advisory authority under the Ministry of Agriculture & Farmers Welfare or CIBRC.
+- **Direct Chemical Prescriptions:** Extracts entities only; never generates unverified chemical dosage prescriptions.
+- **Medical, Veterinary, Financial Advice:** Strictly prohibited from human medical, animal veterinary, loan, or land tenure advice.
+- **Regulatory Boundary:** Research prototype only; not a certified advisory authority. Software guardrails do not independently establish statutory CIBRC pesticide registration.
 
 ---
 
 ## 3. Training Data & Leakage Isolation
-
-- **Corpus Origin:** Kisan Call Center (KCC) farmer query logs across northern and western India, augmented with synthetic native Devanagari and Gujarati queries to balance Roman-script dominance.
-- **Sanitization & Split:** Cleaned via NFKC Unicode normalization, whitespace trimming, and string/Jaccard deduplication.
-- **Benchmark Isolation:** 100% strict exclusion of all evaluation records (`query_parser_eval_100.csv` and `rag_eval_benchmark.json`) from training sets.
+- **Corpus:** 25,000 working sample drawn deterministically from 42.1M raw KCC records, cleaned and deduplicated to 7,908 records (`data/interim/kcc_deduplicated.csv`), augmented with synthetic Devanagari and Gujarati queries.
+- **Sanitization:** Cleaned via NFKC Unicode normalization, whitespace trimming, and string/Jaccard deduplication.
+- **Benchmark Isolation:** 100% strict exclusion of all evaluation records (`query_parser_eval_100.csv` and `rag_eval_benchmark.json`).
 
 ---
 
 ## 4. Training Hyperparameters & Empirical Metrics
-
-- **Precision & Target Modules:** BFloat16 (`torch.bfloat16`) on attention projections (`q_proj`, `k_proj`, `v_proj`, `o_proj`).
-- **LoRA Configuration:** Rank $r = 8$, Scaling $\alpha = 16$, Dropout $= 0.05$.
+- **Configuration:** BFloat16 (`torch.bfloat16`) on `q_proj, k_proj, v_proj, o_proj`. Rank $r=8$, $\alpha=16$, dropout $0.05$.
 - **Trainable Parameters:** **1,081,344** (**0.2184%** of 494M base parameters).
-- **Optimization:** AdamW ($\text{LR} = 2.0 \times 10^{-4}$, Cosine decay, Gradient clipping norm $1.0$).
-- **Logged Empirical Metrics (`training_metrics.json`):**
-  - Steps: **1,909 steps** ($4,113.62\text{ s} \approx 68.56\text{ min}$) at $3.71\text{ samples/s}$.
-  - Final Loss: **$0.1009$**.
-  - Peak VRAM (GPU Training): Allocated **$1.43\text{ GB}$** ($1,431.76\text{ MB}$), Reserved **$3.61\text{ GB}$** ($3,614.0\text{ MB}$).
+- **Environment:** NVIDIA GeForce RTX 3050 Laptop GPU (6 GB VRAM, `sm_86`) under `.venv-gpu` (`torch==2.14.1+cu130`).
+- **Optimization:** AdamW ($	ext{LR}=2.0 \times 10^{-4}$, Cosine decay, Gradient clipping $1.0$).
+- **Logged Metrics (`training_metrics.json`):** 1,909 steps ($4,113.62\text{ s} \approx 68.56\text{ min}$) at $3.71\text{ samples/s}$. Final train loss: **0.1009**; Final eval loss: **0.07197** (Step 1909). Peak VRAM: Allocated **1.43 GB** ($1,431.76\text{ MB}$), Reserved **3.61 GB** ($3,614.0\text{ MB}$).
 
 ---
 
 ## 5. Evaluation Summary (100-Query Protected Benchmark)
-
 Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` with strict format validation:
 
 | Metric | Rule Baseline | Qwen2.5-0.5B Base | Qwen2.5-0.5B + LoRA | Absolute Gain vs. Baseline |
@@ -58,19 +46,19 @@ Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` with strict format
 | **Category Macro F1 ($N=92$)** | 0.4136 | 0.2781 | **0.6009** | **+18.73%** |
 | **JSON Parse Success Rate** | 100.0% | 100.0% | **100.0%** ($100/100$) | Parity |
 
+*Baseline Disclosure:* 7B–14B open-instruct baselines were not completed due to compute limits. Regression suite: **120 passed in 6.21s** (`.venv` Python 3.12.5, pytest 8.4.2).
+
 ---
 
 ## 6. Known Limitations & Evaluation Disclosures
-
-1. **Benchmark Script Bias:** The 100-query benchmark is 100% Roman-script (88 English, 4 Hindi, 7 Mixed, 1 Unknown). While native Devanagari and Gujarati smoke tests pass, comprehensive native-script benchmark evaluation remains an area for future work.
-2. **Entity Evaluation:** Gold entity annotations were not provided in the benchmark CSV and were formally marked `NOT EVALUATED - NO GOLD ENTITY LABELS`.
-3. **Inference Latency:** Per-query neural autoregressive inference latency was logged as `NOT MEASURED` in benchmark JSONs.
+1. **Benchmark Script Bias:** 100-item parser benchmark is 100% Roman-script (88 En, 4 Hi, 7 Mixed, 1 Unk); native-script coverage is limited to smoke tests.
+2. **Entity Evaluation:** Gold entity spans were not in benchmark CSV; formally marked `NOT EVALUATED - NO GOLD ENTITY LABELS`.
+3. **Inference Latency:** GPU neural latency logged as `NOT MEASURED`; neural CPU latency was unmeasured.
+4. **Stage B Status:** Stage B generative fine-tuning remains deferred.
 
 ---
 
-## 7. Safety & Human Escalation
-
-- **Downstream Interception:** Extraction outputs feed into downstream safety guards that reject configured hazardous substances (*Endosulfan*, *Monocrotophos*, *Phorate*) and enforce precautionary dosage withholding (*Chlorpyriphos*, *Thiamethoxam*).
-- **Human Escalation:** Downstream routing provides certified public extension access:
-  - **Local Extension:** Nearest district **Krishi Vigyan Kendra (KVK)** or State Agricultural University.
-  - **National Helpline:** **Kisan Call Centre (KCC)** Toll-Free: **`1800-180-1551`**.
+## 7. Safety, Governance & Escalation
+- **Downstream Interception:** Extraction outputs feed safety guards rejecting configured hazardous substances (*Endosulfan*, *Monocrotophos*, *Phorate*) and enforcing precautionary dosage withholding (*Chlorpyriphos*, *Thiamethoxam*).
+- **Statutory Boundary:** Software rules do not replace official registration verification under the Insecticides Act, 1968.
+- **Human Escalation:** Escalates to local **Krishi Vigyan Kendra (KVK)** and national **Kisan Call Centre (KCC)** toll-free: **`1800-180-1551`**.

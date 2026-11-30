@@ -156,12 +156,19 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     print(f"  - Vocab Size:     {len(tokenizer)}")
     print(f"  - Max Seq Length: {cfg['data']['max_seq_length']}")
 
-    # Load Base Model in FP16 on GPU and attach PEFT LoRA Config
+    # Load Base Model in configured precision on GPU and attach PEFT LoRA Config
     print(f"\n[4/6] Initializing Model & LoRA Adapter Configuration:")
     from transformers import AutoModelForCausalLM
     from peft import LoraConfig, get_peft_model, TaskType
 
-    torch_dtype = torch.float16 if cfg["training"]["fp16"] and cuda_available else torch.float32
+    use_bf16 = cfg.get("training", {}).get("bf16", False)
+    use_fp16 = cfg.get("training", {}).get("fp16", False)
+    if use_bf16 and cuda_available:
+        torch_dtype = torch.bfloat16
+    elif use_fp16 and cuda_available:
+        torch_dtype = torch.float16
+    else:
+        torch_dtype = torch.float32
 
     if cuda_available:
         torch.cuda.empty_cache()
@@ -212,15 +219,32 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
     total_records = val_report["train"]["total_task1_loaded"]
     effective_batch_size = train_cfg["per_device_train_batch_size"] * train_cfg["gradient_accumulation_steps"]
     total_train_steps = math.ceil(total_records / effective_batch_size) * train_cfg["num_train_epochs"]
+    warmup_steps = train_cfg.get("warmup_steps", 50)
+    eval_steps = train_cfg.get("eval_steps", 250)
+    save_steps = train_cfg.get("save_steps", 500)
+    save_total_limit = train_cfg.get("save_total_limit", 2)
+    output_dir = train_cfg["output_dir"]
+
+    # Verify output directory separation from smoke tests
+    protected_smoke_dirs = [
+        "models/adapters/qwen2.5-0.5b-smoke-test",
+        "models/adapters/qwen2.5-0.5b-bf16-smoke-test",
+    ]
+    is_separate_output = Path(output_dir).resolve() not in [Path(p).resolve() for p in protected_smoke_dirs]
 
     print(f"\n[5/6] Planned Training Execution Parameters:")
+    print(f"  - Precision Mode:             {'bfloat16 (native)' if use_bf16 else ('float16' if use_fp16 else 'float32')}")
     print(f"  - Batch Size per Device:      {train_cfg['per_device_train_batch_size']}")
     print(f"  - Gradient Accumulation:      {train_cfg['gradient_accumulation_steps']}")
     print(f"  - Effective Batch Size:       {effective_batch_size}")
     print(f"  - Learning Rate:              {train_cfg['learning_rate']}")
+    print(f"  - Warmup Steps:               {warmup_steps} (linear schedule)")
     print(f"  - Total Epochs:               {train_cfg['num_train_epochs']}")
-    print(f"  - Total Optimization Steps:   {total_train_steps:,}")
-    print(f"  - Checkpoint Save Path:       {train_cfg['output_dir']}")
+    print(f"  - Total Optimization Steps:   {total_train_steps:,} (ceil({total_records} / {effective_batch_size}))")
+    print(f"  - Evaluation Frequency:       Every {eval_steps} steps")
+    print(f"  - Checkpoint Save Frequency:  Every {save_steps} steps (Keep max {save_total_limit})")
+    print(f"  - Checkpoint Save Path:       {output_dir}")
+    print(f"  - Output Dir Separation:      {'CONFIRMED (Isolated from smoke tests)' if is_separate_output else 'COLLISION DETECTED'}")
 
     print(f"\n[6/6] Dry-Run Safety Check:")
     print("  [SUCCESS] Dry-run completed with zero optimizer steps and zero weight modifications.")
@@ -251,10 +275,12 @@ def run_dry_run_validation(config_path: str = "configs/lora_config.yaml") -> Dic
 
 
 def execute_training(
-    config_path: str = "configs/lora_config.yaml",
+    config_path: str = "configs/lora_bf16_config.yaml",
     is_smoke_test: bool = False,
+    is_bf16_smoke_test: bool = False,
+    resume_from_checkpoint: bool = False,
 ) -> None:
-    """Executes LoRA training: 20-step smoke test OR full training."""
+    """Executes LoRA training: FP16 smoke test, BF16 smoke test, OR full training."""
     cfg_file = Path(config_path)
     with cfg_file.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -272,19 +298,28 @@ def execute_training(
     if not torch.cuda.is_available():
         raise RuntimeError("Cannot train without an active CUDA GPU.")
 
-    mode_label = "20-Step Smoke Test" if is_smoke_test else "Full Stage A Training"
-    print("=" * 68)
-    print(f" Agriculture SLM: Commencing {mode_label}")
-    print("=" * 68)
+    is_smoke = is_smoke_test or is_bf16_smoke_test
 
-    # 1. Output directories
-    if is_smoke_test:
+    if is_bf16_smoke_test:
+        output_dir = "models/adapters/qwen2.5-0.5b-bf16-smoke-test"
+        max_steps = 20
+        eval_steps = 10
+        save_steps = 20
+        warmup_steps = 0
+        num_train_epochs = 1
+        use_bf16 = True
+        use_fp16 = False
+        mode_label = "20-Step BF16 Smoke Test"
+    elif is_smoke_test:
         output_dir = "models/adapters/qwen2.5-0.5b-smoke-test"
         max_steps = 20
         eval_steps = 10
         save_steps = 20
         warmup_steps = 0
         num_train_epochs = 1
+        use_bf16 = False
+        use_fp16 = True
+        mode_label = "20-Step FP16 Smoke Test"
     else:
         output_dir = cfg["training"]["output_dir"]
         max_steps = -1
@@ -292,6 +327,36 @@ def execute_training(
         save_steps = cfg["training"]["save_steps"]
         warmup_steps = cfg["training"].get("warmup_steps", 50)
         num_train_epochs = cfg["training"]["num_train_epochs"]
+        use_bf16 = cfg["training"].get("bf16", False)
+        use_fp16 = cfg["training"].get("fp16", True)
+        mode_label = "Full Stage A Training"
+
+        # Safety Guard 1: Prevent overwriting smoke-test adapter directories
+        protected_smoke_dirs = [
+            "models/adapters/qwen2.5-0.5b-smoke-test",
+            "models/adapters/qwen2.5-0.5b-bf16-smoke-test",
+        ]
+        norm_output_dir = Path(output_dir).resolve()
+        for p in protected_smoke_dirs:
+            if norm_output_dir == Path(p).resolve():
+                raise ValueError(
+                    f"Full training output_dir '{output_dir}' cannot overwrite smoke-test adapter directory '{p}'! "
+                    f"Please configure a distinct directory (e.g. models/adapters/qwen2.5-0.5b-stage-a)."
+                )
+
+        # Safety Guard 2: Prevent accidental unverified FP16 execution
+        if use_fp16 and not use_bf16:
+            logger.warning(
+                "NOTICE: Full training invoked with FP16 configuration. "
+                "BF16 has been validated as the stable standard for RTX 3050 (sm_86). "
+                "To ensure 100% gradient stability, use configs/lora_bf16_config.yaml."
+            )
+
+    print("=" * 68)
+    print(f" Agriculture SLM: Commencing {mode_label}")
+    print(f" Output Directory: {output_dir}")
+    print(f" Precision Mode:   {'bfloat16' if use_bf16 else ('float16' if use_fp16 else 'float32')}")
+    print("=" * 68)
 
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
@@ -311,9 +376,6 @@ def execute_training(
     val_dataset = Task1SFTDataset(val_recs, tokenizer, max_seq_length=max_len)
 
     # 4. Explicit CUDA initialization and memory monitoring setup
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA is not available. Training requires a GPU environment.")
-
     torch.cuda.init()
     active_device = torch.cuda.current_device()
     device_name = torch.cuda.get_device_name(active_device)
@@ -324,12 +386,18 @@ def execute_training(
     torch.cuda.reset_peak_memory_stats(active_device)
 
     try:
+        model_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if use_fp16 else torch.float32)
         base_model = AutoModelForCausalLM.from_pretrained(
             model_id,
-            dtype=torch.float16,
+            dtype=model_dtype,
             device_map="auto",
             local_files_only=True,
         )
+        actual_model_dtype = next(base_model.parameters()).dtype
+        print(f"Base model loaded. Verified parameter dtype: {actual_model_dtype}")
+        if actual_model_dtype != model_dtype:
+            raise RuntimeError(f"Precision mismatch: expected {model_dtype}, got {actual_model_dtype}")
+
         if cfg["model"]["use_gradient_checkpointing"]:
             base_model.gradient_checkpointing_enable()
 
@@ -345,6 +413,7 @@ def execute_training(
         model = get_peft_model(base_model, peft_config)
 
         train_cfg = cfg["training"]
+        is_smoke = is_smoke_test or is_bf16_smoke_test
         training_args = TrainingArguments(
             output_dir=output_dir,
             learning_rate=train_cfg["learning_rate"],
@@ -355,13 +424,14 @@ def execute_training(
             max_steps=max_steps,
             warmup_steps=warmup_steps,
             weight_decay=train_cfg["weight_decay"],
-            logging_steps=1 if is_smoke_test else train_cfg["logging_steps"],
+            logging_steps=1 if is_smoke else train_cfg["logging_steps"],
             eval_strategy="steps",
             eval_steps=eval_steps,
             save_strategy="steps",
             save_steps=save_steps,
-            save_total_limit=1 if is_smoke_test else train_cfg["save_total_limit"],
-            fp16=train_cfg["fp16"],
+            save_total_limit=1 if is_smoke else train_cfg["save_total_limit"],
+            bf16=use_bf16,
+            fp16=use_fp16,
             seed=train_cfg["seed"],
             dataloader_pin_memory=train_cfg["dataloader_pin_memory"],
             report_to="none",
@@ -382,8 +452,23 @@ def execute_training(
             data_collator=data_collator,
         )
 
+        print(f"Trainer initialized: bf16={training_args.bf16}, fp16={training_args.fp16}")
+        scaler_active = trainer.accelerator.scaler is not None
+        print(f"Accelerate GradScaler active: {scaler_active}")
+
+        # Check for checkpoint resume
+        latest_checkpoint = None
+        if resume_from_checkpoint:
+            checkpoints = list(Path(output_dir).glob("checkpoint-*"))
+            if checkpoints:
+                checkpoints.sort(key=lambda p: int(p.name.split("-")[1]))
+                latest_checkpoint = str(checkpoints[-1])
+                print(f"Resuming training from checkpoint: {latest_checkpoint}")
+            else:
+                print("No existing checkpoints found. Starting training from step 0.")
+
         print("\nStarting execution loop...")
-        train_result = trainer.train()
+        train_result = trainer.train(resume_from_checkpoint=latest_checkpoint)
 
         # Measure peak memory on active device
         peak_vram_mb = format_mb(torch.cuda.max_memory_allocated(active_device))
@@ -397,16 +482,64 @@ def execute_training(
         tokenizer.save_pretrained(output_dir)
         print(f"  - Adapter successfully saved to: {output_dir}")
 
+        # Post-training weight audit
+        adapter_weights_file = Path(output_dir) / "adapter_model.safetensors"
+        weights_finite = True
+        total_tensors = 0
+        total_elements = 0
+        nan_elements = 0
+        inf_elements = 0
+        if adapter_weights_file.exists():
+            from safetensors.torch import load_file
+            loaded_tensors = load_file(str(adapter_weights_file))
+            for t_name, t_val in loaded_tensors.items():
+                total_tensors += 1
+                total_elements += t_val.numel()
+                n_nan = torch.isnan(t_val).sum().item()
+                n_inf = torch.isinf(t_val).sum().item()
+                if n_nan > 0 or n_inf > 0:
+                    weights_finite = False
+                    nan_elements += n_nan
+                    inf_elements += n_inf
+            print(f"\n[Saved Adapter Weight Audit]")
+            print(f"  - Adapter file:      {adapter_weights_file}")
+            print(f"  - Total Tensors:     {total_tensors}")
+            print(f"  - Total Elements:    {total_elements:,}")
+            print(f"  - All Finite:        {weights_finite}")
+            print(f"  - NaN Elements:      {nan_elements}")
+            print(f"  - Inf Elements:      {inf_elements}")
+
+        # Extract gradient norm logs
+        grad_norms = []
+        nan_grad_norms = 0
+        for log in trainer.state.log_history:
+            if "grad_norm" in log:
+                gn = log["grad_norm"]
+                grad_norms.append(gn)
+                if gn is None or math.isnan(gn) or math.isinf(gn):
+                    nan_grad_norms += 1
+        print(f"\n[Gradient Norm Analysis]")
+        print(f"  - Total grad_norm steps: {len(grad_norms)}")
+        print(f"  - NaN/Inf grad_norms:    {nan_grad_norms}")
+
         # Save metrics log
         metrics_file = Path(output_dir) / "training_metrics.json"
+        mode_name = "bf16_smoke_test" if is_bf16_smoke_test else ("smoke_test" if is_smoke_test else "full_training")
         with open(metrics_file, "w", encoding="utf-8") as f:
             json.dump({
-                "mode": "smoke_test" if is_smoke_test else "full_training",
+                "mode": mode_name,
+                "precision": "bf16" if use_bf16 else ("fp16" if use_fp16 else "fp32"),
                 "max_steps": max_steps,
                 "global_step": trainer.state.global_step,
                 "final_train_loss": train_result.training_loss,
+                "train_runtime_seconds": round(train_result.metrics.get("train_runtime", 0.0), 2),
+                "train_samples_per_second": round(train_result.metrics.get("train_samples_per_second", 0.0), 2),
                 "peak_allocated_vram_mb": peak_vram_mb,
                 "peak_reserved_vram_mb": reserved_vram_mb,
+                "grad_norms": [float(g) if isinstance(g, (int, float)) and not (math.isnan(g) or math.isinf(g)) else "NaN" for g in grad_norms],
+                "nan_grad_norm_count": nan_grad_norms,
+                "adapter_weights_finite": weights_finite,
+                "total_adapter_parameters": total_elements,
                 "log_history": trainer.state.log_history,
             }, f, indent=2)
         print(f"  - Metrics log saved to: {metrics_file}")
@@ -424,26 +557,39 @@ def execute_training(
 
 def main():
     parser = argparse.ArgumentParser(description="Stage A LoRA Training Setup and Runner")
-    parser.add_argument("--config", default="configs/lora_config.yaml", help="Path to config YAML")
+    parser.add_argument("--config", default="configs/lora_bf16_config.yaml", help="Path to config YAML (default: configs/lora_bf16_config.yaml)")
     parser.add_argument(
         "--smoke-test",
         action="store_true",
-        help="Execute a 20-step smoke test, saving to models/adapters/qwen2.5-0.5b-smoke-test/.",
+        help="Execute a 20-step FP16 smoke test, saving to models/adapters/qwen2.5-0.5b-smoke-test/.",
+    )
+    parser.add_argument(
+        "--bf16-smoke-test",
+        action="store_true",
+        help="Execute a 20-step BF16 smoke test, saving to models/adapters/qwen2.5-0.5b-bf16-smoke-test/.",
     )
     parser.add_argument(
         "--train",
         action="store_true",
         help="Execute full training to models/adapters/qwen2.5-0.5b-stage-a/.",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume training from the latest checkpoint in output_dir if available.",
+    )
     args = parser.parse_args()
 
-    if args.smoke_test and args.train:
-        raise ValueError("Cannot specify both --smoke-test and --train simultaneously.")
+    modes_selected = sum([bool(args.smoke_test), bool(args.bf16_smoke_test), bool(args.train)])
+    if modes_selected > 1:
+        raise ValueError("Cannot specify multiple execution modes simultaneously.")
 
-    if args.smoke_test:
-        execute_training(config_path=args.config, is_smoke_test=True)
+    if args.bf16_smoke_test:
+        execute_training(config_path=args.config, is_bf16_smoke_test=True, resume_from_checkpoint=args.resume)
+    elif args.smoke_test:
+        execute_training(config_path=args.config, is_smoke_test=True, resume_from_checkpoint=args.resume)
     elif args.train:
-        execute_training(config_path=args.config, is_smoke_test=False)
+        execute_training(config_path=args.config, is_smoke_test=False, resume_from_checkpoint=args.resume)
     else:
         run_dry_run_validation(config_path=args.config)
 

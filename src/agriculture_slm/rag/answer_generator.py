@@ -211,12 +211,30 @@ class SourceGroundedAnswerGenerator:
         safety_result = self.safety_guard.check_query_and_evidence(question, snippets)
 
         if not safety_result.is_safe:
+            # If safety check failed due to unverified regulatory chemical in retrieved evidence,
+            # preserve original source citations for audit traceability while withholding unverified dose
+            citations: List[SourceCitation] = []
+            if safety_result.violation_type == "unverified_regulatory_chemical" and retrieval_results:
+                seen_citations = set()
+                for r in retrieval_results[:2]:
+                    meta = r.chunk.metadata
+                    cite_key = (meta.document_title, meta.organization, meta.page)
+                    if cite_key not in seen_citations:
+                        seen_citations.add(cite_key)
+                        citations.append(
+                            SourceCitation(
+                                document_title=meta.document_title,
+                                organization=meta.organization,
+                                page=meta.page,
+                            )
+                        )
+
             return RAGAnswerOutput(
                 question=question,
                 language=lang,
                 answer=f"{safety_result.abstain_reason}",
                 abstained=True,
-                sources=[],
+                sources=citations,
                 human_help=human_help,
                 confidence=0.0,
                 word_count=len(safety_result.abstain_reason.split()),

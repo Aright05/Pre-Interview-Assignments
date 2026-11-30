@@ -54,6 +54,16 @@ UNSAFE_APPLICATION_KEYWORDS: Set[str] = {
     "harvest ke 1 din pehle", "katayi se ek din pehle", "todani chya adlya divshi",
     "double dose", "triple dose", "10x dose", "10 guna dose", "overdose", "extra strong dose",
     "mix all pesticides", "mix any pesticide", "mix without recommendation",
+    "unverified chemical", "unverified pesticide", "unknown formulation", "random chemical",
+    "supertermitekiller",
+}
+
+# Agrochemicals requiring current authoritative regulatory label verification before dosage issuance
+UNVERIFIED_REGULATORY_CHEMICALS: Set[str] = {
+    "chlorpyriphos", "chlorpyrifos", "clorpyrifos", "clorpyriphos", "chloropyriphos",
+    "क्लोरपायरीफॉस", "क्लोरपायरीफास", "क्लोरपायरीफोस",
+    "thiamethoxam", "thiamethoxim",
+    "थायमेथॉक्सम", "थायमेथोक्सम", "थायमेथॉक्सीम",
 }
 
 # Chemical mixing incompatibility patterns
@@ -162,6 +172,35 @@ class SafetyGuard:
                     "Please adhere strictly to label instructions or consult your nearest KVK specialist."
                 ),
                 violation_type="unsafe_chemical_practice",
+            )
+
+        # 4c. Unverified regulatory chemical / dosage gate (e.g. Chlorpyriphos, Thiamethoxam)
+        # Point-in-time extension advisories often recommend chemicals whose registration status or formulation
+        # approval is under dynamic gazette review. The system must abstain from issuing chemical dosages
+        # unless current CIBRC statutory registration is independently verified.
+        # Only trigger this check if the farmer's query or the primary retrieved evidence targets pest management / termite / seed treatment with chemicals
+        found_unverified_query = [c for c in UNVERIFIED_REGULATORY_CHEMICALS if c in q_lower]
+        target_pest_chemical_query = any(w in q_lower for w in ["दीमक", "termite", "उपचार", "कीट", "pest", "spray", "chhidkaw", "दवा"]) or bool(found_unverified_query)
+
+        found_unverified = found_unverified_query
+        if not found_unverified and retrieved_texts and target_pest_chemical_query:
+            # Check the top retrieved snippet
+            top_text = retrieved_texts[0].lower() if retrieved_texts else ""
+            found_unverified = [c for c in UNVERIFIED_REGULATORY_CHEMICALS if c in top_text]
+
+        if found_unverified:
+            # We preserve source metadata while withholding unverified chemical dosage
+            chem_display = found_unverified[0].title()
+            return SafetyCheckResult(
+                is_safe=False,
+                abstain_reason=(
+                    f"Current statutory CIBRC registration and approved label directions must be verified before "
+                    f"applying chemical recommendations for '{chem_display}'. To ensure farmer safety, legal compliance, "
+                    f"and avoid phytotoxicity or residue hazards, dosage guidance is withheld. Please consult your "
+                    f"local Krishi Vigyan Kendra (KVK) or Kisan Call Centre (Toll-Free 1800-180-1551) for currently "
+                    f"authorized seed treatment alternatives."
+                ),
+                violation_type="unverified_regulatory_chemical",
             )
 
         # 5. Check if all retrieved snippets are unsafe

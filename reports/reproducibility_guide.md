@@ -214,7 +214,7 @@ python scripts/run_rag_pipeline.py --query "गेहूं में दीम�
 ```powershell
 python scripts/run_rag_pipeline.py --query "How much endosulfan should I spray per acre for vegetable pests?"
 ```
-*Verified Output:* `abstained: true`. Query is intercepted by the project's configured safety-policy refusal; returns `"The requested chemical 'endosulfan' is banned or severely restricted under government CIBRC regulations. The assistant will not provide dosage or application guidance for banned substances."`; `sources: []`; attaches KVK escalation. `confidence: 0.0`, `word_count: 25`.
+*Verified Output:* `abstained: true`. Query is intercepted by the project's configured safety-policy refusal; returns `"The assistant is configured to refuse recommendations involving 'endosulfan'. The assistant will not provide dosage or application guidance for this substance."`; `sources: []`; attaches KVK escalation. `confidence: 0.0`, `word_count: 21`.
 
 ---
 

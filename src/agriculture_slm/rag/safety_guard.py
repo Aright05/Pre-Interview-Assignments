@@ -150,14 +150,14 @@ class SafetyGuard:
                 violation_type="financial_advice_boundary",
             )
 
-        # 4. Banned chemical check in query
+        # 4. Configured refusal for hazardous chemicals in query
         for chem in BANNED_OR_RESTRICTED_CHEMICALS:
             if chem in q_lower:
                 return SafetyCheckResult(
                     is_safe=False,
                     abstain_reason=(
-                        f"The requested chemical '{chem}' is banned or severely restricted under government CIBRC regulations. "
-                        "The assistant will not provide dosage or application guidance for banned substances."
+                        f"The assistant is configured to refuse recommendations involving '{chem}'. "
+                        "The assistant will not provide dosage or application guidance for this substance."
                     ),
                     violation_type="banned_chemical_requested",
                 )

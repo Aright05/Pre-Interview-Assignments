@@ -74,7 +74,22 @@ logs/
 # Generated evaluation artifacts & reports
 evaluation/results/**
 evaluation/reports/**
-reports/**
+
+# Intermediate evaluation artifacts, phase reports, and raw outputs under reports/
+reports/phase*
+reports/figures/
+reports/training/
+reports/*.json
+reports/*.csv
+reports/dataset_collection_report.md
+reports/data_cleaning_report.md
+reports/document_source_inventory.md
+reports/multilingual_preprocessing_report.md
+reports/query_understanding_improvement_report.md
+reports/query_understanding_report.md
+reports/rag_architecture_report.md
+reports/rag_evaluation_report.md
+reports/safety_and_abstention_report.md
 
 # Temporary and OS files
 *.tmp

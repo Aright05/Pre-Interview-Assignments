@@ -395,7 +395,7 @@ category_patterns:
       - pattern: "(?:variet(?:y|ies)|किस्म|वाण|જાત)"
         entity: "crop variety"
         confidence: 0.85
-      - pattern: "(?:sowing\\s*time|बुवाई|पेरणी|વાવણી)"
+      - pattern: "(?:sowing\\s*time|बुवाई|पेरणी|વાવણી|लागवड(?:ीसाठी|ीचा\\s*काळ|ीची\\s*वेळ)?)"
         entity: "sowing time"
         confidence: 0.80
 

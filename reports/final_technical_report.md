@@ -53,6 +53,9 @@ flowchart TD
 - **Interface & Stubs:** The application runs via CLI (`scripts/run_rag_pipeline.py`). Entry point `demo.py` is a non-interactive configuration viewer (`configs/config.yaml`) without model weights. Directory `app/` is an initial stub (`__init__.py`); no web UI is implemented.
 - **Offline Readiness:** Task 2 CPU RAG runs fully offline without network calls. Task 1 neural inference is architected for local offline execution once model weights and dependencies are cached locally.
 
+![Figure 1: Overall Offline Multilingual Agriculture Assistant Architecture](figures/fig01_system_architecture.png)
+*Figure 1: Overall system architecture separating Task 1 (Qwen2.5-0.5B Stage A LoRA query understanding) from Task 2 (CPU BM25 retrieval and rule-based extractive synthesis). Source: `src/agriculture_slm/rag/pipeline.py`, `scripts/run_rag_pipeline.py`, and `scripts/test_inference_smoke.py`.*
+
 ---
 
 ## 3. Dataset Sources, Preprocessing, and Limitations
@@ -69,6 +72,12 @@ flowchart TD
 - **Corpus Audit & Sampling:** From 42,148,311 raw KCC records (7.8 GB), `scripts/run_phase3_preprocessing.py` streams 250,000-row chunks for corpus stats and samples **25,000 records** deterministically (`STATE_QUOTAS`), yielding 11,054 valid and **7,908 deduplicated records** (`data/interim/kcc_deduplicated.csv`).
 - **Unicode & Script Classification:** NFKC normalization, nukta preservation, and dual-layer classification (Unicode blocks + character n-grams) handling native (`hi, gu, mr`) and Latin (`roman_hi, roman_gu, roman_mr`).
 - **Benchmark Isolation:** Deduplication uses exact hashing and character Jaccard similarity (>= 0.85). Evaluation records (`query_parser_eval_100.csv`, `rag_eval_benchmark.json`) were strictly excluded (100% isolation).
+
+![Figure 3: Phase 3 KCC Data Preprocessing Funnel and Deduplication Breakdown](figures/fig03_preprocessing_statistics.png)
+*Figure 3: Preprocessing retention from 25,000 sampled KCC records to 11,054 valid records and 7,908 deduplicated records (3,146 duplicates removed across exact, normalized, and Jaccard >= 0.85 checks). Source: `data/interim/phase3_quality_stats.json`.*
+
+![Figure 2: Stage A SFT v2 Dataset Statistics and Distributions](figures/fig02_dataset_statistics.png)
+*Figure 2: Stage A SFT v2 dataset breakdown (19,111 total records across train/validation/test splits, tasks, languages, and scripts), highlighting severe native-script scarcity (31 native records, 0.16%). Source: `data/processed/sft_v2/dataset_metadata.json`.*
 
 ### 3.3 Dataset Limitations
 - **Corpus Breadth:** Covers four crops (*Wheat, Rice, Cotton, Tomato*); other crops trigger abstentions.
@@ -100,6 +109,9 @@ flowchart TD
   - Final Loss: Train **$0.1009$**; Eval **$0.07197$** (Step 1909).
   - Peak VRAM: Allocated **$1.43\text{ GB}$** ($1,431.76\text{ MB}$), Reserved **$3.61\text{ GB}$** ($3,614.0\text{ MB}$).
 
+![Figure 4: Stage A BF16 LoRA Training Telemetry](figures/fig04_model_training_statistics.png)
+*Figure 4: Logged training/evaluation loss curves across 1,909 steps, LoRA parameter efficiency (1,081,344 trainable parameters, 0.2184%), and RTX 3050 6 GB VRAM usage (1.43 GB allocated, 3.61 GB reserved). Source: `models/adapters/qwen2.5-0.5b-stage-a/training_metrics.json`.*
+
 ### 5.2 Three-Way Benchmark Evaluation (100-Query Protected Test Set)
 Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` (1 duplicate excluded, 7 unannotated intents excluded from F1):
 
@@ -109,6 +121,9 @@ Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` (1 duplicate exclu
 | **Category Accuracy ($N=92$)** | 36.96% ($34/92$) | 28.26% ($26/92$) | **60.87%** ($56/92$) | **+23.91%** |
 | **Category Macro F1 ($N=92$)** | 0.4136 | 0.2781 | **0.6009** | **+18.73%** |
 | **Strict JSON Parse Rate** | 100.0% ($100/100$) | 100.0% ($100/100$) | **100.0%** ($100/100$) | Parity |
+
+![Figure 5: Task 1 Query Understanding Three-Way Comparison](figures/fig05_task1_model_comparison.png)
+*Figure 5: Three-way comparison on the curated 100-query Roman-script benchmark showing Stage A LoRA outperforming rule and base models; does not constitute independent real-world or native-script validation. Source: `evaluation/results/phase7_8_2/three_way_comparison_summary.json`.*
 
 > [!WARNING]
 > **Task 1 Evaluation Disclosures:**
@@ -129,6 +144,9 @@ Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` (1 duplicate exclu
 1. **Configured Refusals:** Deterministic refusal for hazardous molecules intercepted by policy (*Endosulfan*, *Monocrotophos*, *Phorate*).
 2. **Precautionary Dosage Withholding (`rag_11`):** In `rag_11` (termite seed treatment), the advisory cites Chlorpyriphos 20 EC and Thiamethoxam 70 WS. The pipeline **withholds numerical dosages** (`4.5 ml`, `0.7 g`, `20 EC`, `70 WS`) pending authoritative regulatory verification, retains metadata for auditability, and routes to KVK.
 3. **Domain Boundaries:** Rejects human medical, veterinary, and financial loan waiver inquiries.
+
+![Figure 8: Task 2 Safety and Abstention Evaluation](figures/fig08_safety_abstention_analysis.png)
+*Figure 8: Safety and abstention outcomes across the 25-query benchmark (12 supported, 5 insufficient-evidence, 5 domain-boundary, 2 configured pesticide refusals, 1 dosage hold) with 25/25 guardrail compliance; software rules do not establish statutory pesticide legal status. Source: `reports/phase8_3_5_record_level_results.csv`.*
 
 ---
 
@@ -151,6 +169,9 @@ Evaluated on `evaluation/test_sets/rag_eval_benchmark.json` ($N=25$):
 | **Word-Limit Adherence (<= 80 words)** | Full Bench ($N=25$) | 100.0% | 25 / 25 Mean 32.8 Words |
 | **Human Extension Routing Compliance** | Full Bench ($N=25$) | 100.0% | 25 / 25 Route Present |
 
+![Figure 6: Task 2 Offline RAG Evaluation — Dual Reporting and Grounding Metrics](figures/fig06_task2_rag_evaluation.png)
+*Figure 6: Dual reporting separating original benchmark expectations (13 answerable / 12 abstentions) from safety-overlay execution (12 answered / 13 abstentions due to `rag_11` dosage hold), alongside 100% retrieval, groundedness, and citation accuracy on the 12 answered items. Source: `reports/phase8_3_5_record_level_results.csv` and `reports/phase8_3_6_metric_reconciliation.md`.*
+
 ### Dual Reporting & Interpretation Caveats:
 - **Curated Benchmark Scale:** The 25-query benchmark verifies regression behavior; it cannot establish real-world correctness under unindexed field conditions.
 - **Dual Reporting:** Original benchmark expected 13 answerable and 12 abstentions. Under safety policy, `rag_11` dosage withholding converts to an abstention, yielding **12 answerable records and 13 policy abstentions**.
@@ -168,6 +189,9 @@ Profiled over 100 iterations of all 25 queries ($N = 2,500$ runs) on an x86_64 C
 - **BM25 Retrieval (385 chunks):** Mean = **$2.46\text{ ms}$** (Median: $2.43\text{ ms}$, P95: $4.95\text{ ms}$)
 - **Answer Synthesis & Formatting:** Mean = **$0.14\text{ ms}$** (Median: $0.13\text{ ms}$, P95: $0.23\text{ ms}$)
 - **Complete CPU Pipeline:** Mean = **$3.00\text{ ms}$** (Median: $3.02\text{ ms}$, P95: $5.66\text{ ms}$; Answerable $N=12$: **$4.17\text{ ms}$**; Abstention $N=13$: **$1.92\text{ ms}$**)
+
+![Figure 7: Task 2 CPU RAG Pipeline Latency Breakdown](figures/fig07_inference_latency.png)
+*Figure 7: Empirical CPU latency across 2,500 measurements (100 iterations × 25 queries) for the Task 2 RAG pipeline (3.00 ms end-to-end mean); these are lexical RAG CPU timings, not neural SLM inference latency. Source: `reports/phase8_3_5_latency_data.json`.*
 
 ### 8.2 Neural SLM Inference Latency Scope
 - **GPU & CPU Inference Status:** Stage A LoRA was fine-tuned on an NVIDIA RTX 3050 Laptop GPU ($1.43\text{ GB}$ peak allocated, $3.61\text{ GB}$ peak reserved VRAM). Per-query autoregressive neural inference latency on GPU was logged as **`NOT MEASURED`** in Phase 7.8.2 benchmark JSONs, and neural model CPU inference latency was not measured.

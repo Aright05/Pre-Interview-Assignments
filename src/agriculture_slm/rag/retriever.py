@@ -15,9 +15,9 @@ from agriculture_slm.preprocessing.unicode_normalizer import normalize_text
 from agriculture_slm.query_parser.schemas import QueryUnderstandingOutput
 from agriculture_slm.rag.schemas import DocumentChunk, RetrievalResult
 
-TOKEN_PATTERN = re.compile(r"[\w\u0900-\u097F\u0A80-\u0AFF]+", re.UNICODE)
+TOKEN_PATTERN = re.compile(r"[\w\u0900-\u097F\u0980-\u09FF\u0A80-\u0AFF]+", re.UNICODE)
 
-# Common multilingual stop words across English, Hindi, Gujarati, Marathi
+# Common multilingual stop words across English, Hindi, Gujarati, Marathi, Bengali
 COMMON_STOPWORDS: Set[str] = {
     # English
     "the", "a", "an", "is", "in", "at", "of", "on", "and", "or", "for", "to", "with",
@@ -33,6 +33,10 @@ COMMON_STOPWORDS: Set[str] = {
     # Marathi
     "आहे", "आहेत", "आणि", "किंवा", "च्या", "ची", "चे", "ना", "ने", "मध्ये", "वर", "कसे", "काय",
     "करावा", "करावे", "करावी", "करावेत", "द्यावे", "द्यावी", "द्यावेत", "पाहिजे", "कोणता", "कोणती", "कोणते", "माझ्या",
+    # Bengali
+    "এবং", "ও", "কী", "কি", "কেন", "কখন", "কোথায়", "কিভাবে", "কীভাবে", "হয়", "হয়ে",
+    "হয়েছে", "হচ্ছে", "করব", "করবেন", "করা", "দিতে", "হবে", "জন্য", "থেকে", "মধ্যে",
+    "এর", "আমার", "আমাদের", "এই", "যে", "না",
     # Roman Hindi/Gujarati/Marathi
     "hai", "hain", "ke", "ki", "ka", "mein", "se", "ko", "par", "kya", "kyu", "kyun",
     "kaise", "raha", "rahe", "rahi", "ho", "che", "ma", "pan", "ahe", "aahe",
@@ -42,38 +46,40 @@ COMMON_STOPWORDS: Set[str] = {
 # Cross-lingual synonym expansions to bridge farmer queries with ICAR technical texts
 CROSS_LINGUAL_SYNONYMS: Dict[str, List[str]] = {
     # Crops
-    "wheat": ["wheat", "gehu", "गेहूं", "गहू", "ghau", "ઘઉં", "triticum"],
-    "rice": ["rice", "paddy", "dhan", "धान", "चावल", "bhat", "भात", "chokha", "ચોખા", "oryza"],
-    "cotton": ["cotton", "kapas", "कपास", "कापूस", "kapasna", "કપાસ", "gossypium"],
-    "tomato": ["tomato", "tamatar", "टमाटर", "टोमॅटो", "ટામેટા", "tameta", "solanum lycopersicum"],
-    "sugarcane": ["sugarcane", "ganna", "गन्ना", "ऊस", "us", "શેરડી", "sherdi"],
-    "maize": ["maize", "corn", "makka", "मक्का", "मका", "makai", "મકાઈ"],
-    "mustard": ["mustard", "sarson", "सरसों", "मोहरी", "mohari", "રાયડો", "raydo"],
-    "chilli": ["chilli", "chili", "mirch", "मिर्च", "मिरची", "mirchi", "મરચી", "marchi"],
-    "onion": ["onion", "pyaz", "प्याज़", "कांदा", "kanda", "ડુંગળી", "dungli"],
-    "potato": ["potato", "aloo", "आलू", "बटाटा", "batata", "બટાકા", "bataka"],
+    "wheat": ["wheat", "gehu", "गेहूं", "गहू", "ghau", "ઘઉં", "গম", "গমে", "গমের", "triticum"],
+    "rice": ["rice", "paddy", "dhan", "धान", "चावल", "bhat", "भात", "chokha", "ચોખા", "ধান", "ধানে", "ধানের", "চাল", "oryza"],
+    "cotton": ["cotton", "kapas", "कपास", "कापूस", "kapasna", "કપાસ", "তুলা", "তুলো", "gossypium"],
+    "tomato": ["tomato", "tamatar", "टमाटर", "टोमॅटो", "ટામેટા", "tameta", "টমেটো", "টমেটোর", "solanum lycopersicum"],
+    "sugarcane": ["sugarcane", "ganna", "गन्ना", "ऊस", "us", "શેરડી", "sherdi", "আখ", "আখের"],
+    "maize": ["maize", "corn", "makka", "मक्का", "मका", "makai", "મકાઈ", "ভুট্টা", "ভুট্টার"],
+    "mustard": ["mustard", "sarson", "सरसों", "मोहरी", "mohari", "રાયડો", "raydo", "সরিষা", "সরিষার", "সরষে"],
+    "chilli": ["chilli", "chili", "mirch", "मिर्च", "मिरची", "mirchi", "મરચી", "marchi", "লঙ্কা", "মরিচ"],
+    "onion": ["onion", "pyaz", "प्याज़", "कांदा", "kanda", "ડુંગળી", "dungli", "পেঁয়াজ", "পেঁয়াজের"],
+    "potato": ["potato", "aloo", "आलू", "बटाटा", "batata", "બટાકા", "bataka", "আলু", "আলুতে", "আলুর"],
+    "jute": ["jute", "পাট", "পাটের", "corchorus"],
     "barley": ["barley", "jau", "जौ", "જવ", "jav"],
     # Agronomic categories
-    "irrigation": ["irrigation", "water", "pani", "paani", "पानी", "पाणी", "પિયત", "piyat", "sinchan", "सिंचाई", "सिंचन"],
-    "fertilizer": ["fertilizer", "khad", "khat", "खाद", "खत", "npk", "urea", "यूरिया", "युरिया", "खाતર", "उर्वरक"],
-    "pest": ["pest", "insect", "keeda", "kida", "कीड़ा", "कीटक", "किडी", "જીવાત", "jivat", "કીડા", "ઈયળ"],
-    "disease": ["disease", "rog", "रोग", "બિમારી", "रोग नियंत्रण"],
-    "weed": ["weed", "kharpatwar", "खरपतवार", "तण", "tan", "निंदामण", "nindaman", "phalaris", "kanaki", "gulli danda"],
-    "sowing": ["sowing", "seed", "buwai", "pevani", "पेरणी", "बुवाई", "વાવણી", "vavani", "beej", "bij", "बीज", "बियाणे"],
-    "seed_rate": ["seed rate", "seed_rate", "बीज दर", "बियाणे दर", "biyane", "beej dar", "seed quantity"],
-    "crown_root": ["crown root", "cri", "cri stage", "taj mool", "ताजमूल", "मुकुट मुळे", "मुकुटमुळे", "crown root initiation", "first irrigation", "पहली सिंचाई", "पहिले पाणी", "પહેલું પિયત"],
+    "irrigation": ["irrigation", "water", "pani", "paani", "पानी", "पाणी", "પિયત", "piyat", "sinchan", "सिंचाई", "सिंचन", "সেচ", "জল", "প্রথম সেচ"],
+    "fertilizer": ["fertilizer", "khad", "khat", "खाद", "खत", "npk", "urea", "यूरिया", "युरिया", "खाતર", "उर्वरक", "সার", "ইউরিয়া", "সার প্রয়োগ"],
+    "pest": ["pest", "insect", "keeda", "kida", "कीड़ा", "कीटक", "किडी", "જીવાત", "jivat", "કીડા", "ઈયળ", "পোকা", "পোকামাকড়"],
+    "disease": ["disease", "rog", "रोग", "બિમારી", "रोग नियंत्रण", "রোগ"],
+    "weed": ["weed", "kharpatwar", "खरपतवार", "तण", "tan", "निंदामण", "nindaman", "আগাছা", "phalaris", "kanaki", "gulli danda"],
+    "sowing": ["sowing", "seed", "buwai", "pevani", "पेरणी", "बुवाई", "વાવણી", "vavani", "beej", "bij", "बीज", "बियाणे", "বীজ", "বপন", "বীজ বপন"],
+    "seed_rate": ["seed rate", "seed_rate", "बीज दर", "बियाणे दर", "biyane", "beej dar", "seed quantity", "বীজের হার", "বীজ হার"],
+    "crown_root": ["crown root", "cri", "cri stage", "taj mool", "ताजमूल", "मुकुट मुळे", "मुकुटमुळे", "crown root initiation", "first irrigation", "पहली सिंचाई", "पहिले पाणी", "પહેલું પિયત", "প্রথম সেচ"],
     "pink_bollworm": ["pink bollworm", "pink_bollworm", "ગુલાબી ઈયળ", "gulabi kida", "gulabi iyal", "pectinophora", "bollworm"],
     "bacterial_wilt": ["bacterial wilt", "bacterial_wilt", "wilt", "विल्ट", "उकठा", "uktha", "ralstonia", "ralstonia solanacearum"],
     "yield_loss": ["yield loss", "yield_loss", "loss assessment", "damage assessment", "boll damage", "sampling methodology"],
     # Specific entities
-    "rust": ["rust", "tambera", "तांबेरा", "रतुआ", "ratua", "stripe rust", "yellow rust", "puccinia"],
+    "rust": ["rust", "tambera", "तांबेरा", "रतुआ", "ratua", "stripe rust", "yellow rust", "puccinia", "মরিচা"],
     "smut": ["smut", "loose smut", "kangiari", "कंगियारी", "काजळी"],
-    "wilt": ["wilt", "bacterial wilt", "विल्ट", "ralstonia"],
-    "blight": ["blight", "leaf blight", "झुलसा", "jhulsa"],
+    "wilt": ["wilt", "bacterial wilt", "विल्ट", "ralstonia", "ঢলে পড়া"],
+    "blight": ["blight", "leaf blight", "झुलसा", "jhulsa", "ঝলসানো", "ঝলসা", "পাতা ঝলসানো"],
+    "brown_spots": ["brown spot", "brown spots", "भूरे धब्बे", "বাদামী দাগ", "বাদামি দাগ"],
     "blast": ["blast", "leaf blast", "ब्लास्ट", "करपा", "karpa", "magnaporthe", "pyricularia"],
     "bollworm": ["bollworm", "pink bollworm", "ગુલાબી ઈયળ", "gulabi kida", "pectinophora"],
-    "aphid": ["aphid", "aphids", "moho", "molo", "मोहो", "मावा", "મોલો-મસી"],
-    "whitefly": ["whitefly", "safed makhi", "सफेद मक्खी", "સફેદ માખી", "bemisia"],
+    "aphid": ["aphid", "aphids", "moho", "molo", "मोहो", "मावा", "મોલો-મસી", "জাব পোকা"],
+    "whitefly": ["whitefly", "safed makhi", "सफेद मक्खी", "સફેદ માખી", "bemisia", "সাদা মাছি"],
 }
 
 # Inverted synonym index mapping any variant (Indic or Latin) to its complete equivalence group

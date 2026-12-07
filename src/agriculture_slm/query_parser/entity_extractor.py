@@ -73,7 +73,7 @@ def extract_category_and_entity(
 
     # General fallback for vague agricultural advisory queries
     low = text.lower()
-    if any(w in low for w in ("how to grow", "cultivation", "kheti", "pak", "farming", "lagwad", "upay")):
+    if any(w in low for w in ("how to grow", "cultivation", "kheti", "pak", "farming", "lagwad", "upay", "চাষ")):
         return "general_advisory", 0.65, "cultivation practices", 0.60
 
     return "unknown", 0.0, None, 0.0

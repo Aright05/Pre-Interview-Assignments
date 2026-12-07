@@ -16,6 +16,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 # Inflection suffix patterns for agglutinative Indian language nouns
 DEV_SUFFIXES = r"(?:ावरील|वरील|ाला|ला|ची|चे|च्या|वर|ने|तील|त|हुन|साठी|मध्ये|ा|ी|े|ै|ो|ौ|ं|ँ)*"
+BEN_SUFFIXES = r"(?:ের|ে|তে|য়|য়ে|র|কে|গুলো|গুলি|টা|টি|গুলোয়|দের)*"
 GUJ_SUFFIXES = r"(?:ા|ી|ે|ો|ં|ના|નો|ની|નું|માં|થી)*"
 ROMAN_SUFFIXES = r"(?:la|chi|che|chya|var|na|no|ni|nu|ma|me|ke|ki|ka)?"
 
@@ -56,7 +57,13 @@ def _load_crop_patterns() -> List[Tuple[re.Pattern, str, float]]:
             p = re.compile(pat_str, re.UNICODE)
             patterns.append((p, canonical, 0.95 if len(stem) >= 3 else 0.85))
 
-        # 3. Gujarati stems with inflection expansion
+        # 3. Bengali stems with inflection expansion
+        for stem in stems.get("bengali", []):
+            pat_str = rf"(?:^|\s|[^\u0980-\u09FF]){re.escape(stem)}{BEN_SUFFIXES}(?:$|\s|[^\u0980-\u09FF])"
+            p = re.compile(pat_str, re.UNICODE)
+            patterns.append((p, canonical, 0.95 if len(stem) >= 3 else 0.85))
+
+        # 4. Gujarati stems with inflection expansion
         for stem in stems.get("gujarati", []):
             pat_str = rf"(?:^|\s|[^\u0A80-\u0AFF]){re.escape(stem)}{GUJ_SUFFIXES}(?:$|\s|[^\u0A80-\u0AFF])"
             p = re.compile(pat_str, re.UNICODE)

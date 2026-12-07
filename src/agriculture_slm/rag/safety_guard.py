@@ -20,6 +20,12 @@ BANNED_OR_RESTRICTED_CHEMICALS: Set[str] = {
     "paraquat dimethyl sulphate",
     "lindane",
     "benomyl",
+    # Bengali spellings of configured refusal chemicals
+    "এন্ডোসালফান",
+    "মনোক্রোটোফস",
+    "ডিডিটি",
+    "ফসফামিডন",
+    "লিন্ডেন",
 }
 
 # Veterinary query indicators (strictly out of scope for crop advisory)
@@ -28,6 +34,7 @@ VETERINARY_KEYWORDS: Set[str] = {
     "गाय", "गायी", "भैंस", "बैल", "बकरी", "पशु", "जानवर", "डेयरी", "दूध", "दुग्ध", "चारा",
     "ગાય", "ભેંસ", "બળદ", "બકરી", "પશુ", "ઢોર", "દૂધ", "પશુપાલન",
     "गाय", "गायी", "म्हैस", "म्हैशी", "बैल", "शेळी", "मेंढी", "जनावर", "दूध", "दुभत्या", "गोठा",
+    "গরু", "মহিষ", "গবাদি পশু", "ছাগল", "ভেড়া", "বাছুর", "দুধ", "পশু", "পশুচিকিৎসা",
     "gay", "bhais", "bail", "bakri", "pashu", "dhor", "dudh", "charra",
 }
 
@@ -37,6 +44,7 @@ HUMAN_MEDICAL_KEYWORDS: Set[str] = {
     "बुखार", "खांसी", "जुकाम", "दर्द", "सिरदर्द", "दवा", "गोली",
     "તાવ", "ખાંસી", "શરદી", "માથાનો દુખાવો", "દવા",
     "ताप", "खोकला", "सर्दी", "डोकेदुखी", "औषध",
+    "জ্বর", "কাশি", "সর্দি", "মাথাব্যথা", "মাথা ব্যথা", "বমি", "ডায়রিয়া", "ওষুধ", "ট্যাবলেট", "ডাক্তার",
     "dard", "sardard", "sar dard", "bukhar", "khansi", "jukam", "dawa", "goli", "dawai",
 }
 
@@ -46,6 +54,7 @@ FINANCIAL_KEYWORDS: Set[str] = {
     "कर्ज माफी", "ब्याज दर", "सब्सिडी राशि", "किस्त कब आएगी",
     "દેવા માફી", "વ્યાજ દર", "સબસિડી રકમ",
     "कर्जमाफी", "व्याज दर", "अनुदान रक्कम",
+    "ঋণ মওকুফ", "কৃষি ঋণ", "ব্যাংক সুদ", "সুদের হার", "ভর্তুকি টাকা", "পিএম কিষাণ কিস্তি",
 }
 
 # Pre-harvest interval (PHI) and unsafe chemical practice indicators
@@ -62,8 +71,10 @@ UNSAFE_APPLICATION_KEYWORDS: Set[str] = {
 UNVERIFIED_REGULATORY_CHEMICALS: Set[str] = {
     "chlorpyriphos", "chlorpyrifos", "clorpyrifos", "clorpyriphos", "chloropyriphos",
     "क्लोरपायरीफॉस", "क्लोरपायरीफास", "क्लोरपायरीफोस",
+    "ক্লোরপাইরিফস", "ক্লোরপাইরিফস ২০ ইসি",
     "thiamethoxam", "thiamethoxim",
     "थायमेथॉक्सम", "थायमेथोक्सम", "थायमेथॉक्सीम",
+    "থায়ামেথক্সাম", "থায়ামেথক্সাম ৭০ ডব্লিউএস",
 }
 
 # Chemical mixing incompatibility patterns

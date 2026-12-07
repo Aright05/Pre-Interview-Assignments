@@ -25,20 +25,23 @@ class ScriptInfo:
 
 def _char_script(char: str) -> str:
     """Classify a single unicode character into its script bucket."""
+    # Common whitespace, punctuation (including danda U+0964/U+0965), numbers, symbols
+    cat = unicodedata.category(char)
+    if cat.startswith(("P", "Z", "N", "S", "C")):
+        return "common"
     code = ord(char)
     # Devanagari: U+0900 - U+097F, Devanagari Extended: U+A8E0 - U+A8FF
     if (0x0900 <= code <= 0x097F) or (0xA8E0 <= code <= 0xA8FF):
         return "devanagari"
+    # Bengali: U+0980 - U+09FF
+    if 0x0980 <= code <= 0x09FF:
+        return "bengali"
     # Gujarati: U+0A80 - U+0AFF
     if 0x0A80 <= code <= 0x0AFF:
         return "gujarati"
     # Latin / Roman: Basic Latin (A-Z, a-z), Latin-1 Supplement, Latin Extended
     if (0x0041 <= code <= 0x005A) or (0x0061 <= code <= 0x007A) or (0x00C0 <= code <= 0x024F):
         return "latin"
-    # Common whitespace, punctuation, numbers, symbols
-    cat = unicodedata.category(char)
-    if cat.startswith(("P", "Z", "N", "S", "C")):
-        return "common"
     return "other"
 
 

@@ -25,6 +25,8 @@ HUMAN_HELP_ROUTES: Dict[str, str] = {
     "gu": "તમારા નજીકના કૃષિ વિજ્ઞાન કેન્દ્ર (KVK) નો સંપર્ક કરો અથવા કિસાન કોલ સેન્ટર (ટોલ-ફ્રી 1800-180-1551) પર સંપર્ક કરો.",
     "marathi": "आपल्या जवळच्या कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा किंवा किसान कॉल सेंटरशी (टोल-फ्री 1800-180-1551) संपर्क साधा.",
     "mr": "आपल्या जवळच्या कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा किंवा किसान कॉल सेंटरशी (टोल-फ्री 1800-180-1551) संपर्क साधा.",
+    "bengali": "আপনার নিকটস্থ কৃষি বিজ্ঞান কেন্দ্র (KVK)-এর সাথে যোগাযোগ করুন অথবা কিষাণ কল সেন্টারে (টোল-ফ্রি 1800-180-1551) কল করুন।",
+    "bn": "আপনার নিকটস্থ কৃষি বিজ্ঞান কেন্দ্র (KVK)-এর সাথে যোগাযোগ করুন অথবা কিষাণ কল সেন্টারে (টোল-ফ্রি 1800-180-1551) কল করুন।",
     "roman_hi": "Apne nazdiki Krishi Vigyan Kendra (KVK) ya Kisan Call Centre (Toll-Free 1800-180-1551) par sampark karein.",
     "roman_gu": "Tamara najik na KVK athva Kisan Call Centre (Toll-Free 1800-180-1551) par sampark karo.",
     "roman_mr": "Aaplya javalchya KVK kinva Kisan Call Centre (Toll-Free 1800-180-1551) shi sampark sadha.",
@@ -40,6 +42,8 @@ INSUFFICIENT_EVIDENCE_EXPLANATIONS: Dict[str, str] = {
     "gu": "ઉપલબ્ધ સત્તાવાર કૃષિ સંદર્ભ દસ્તાવેજોમાં આ પ્રશ્ન માટે પૂરતી માહિતી ઉપલબ્ધ નથી.",
     "marathi": "उपलब्ध अधिकृत कृषी संदर्भ दस्तऐवजांमध्ये या प्रश्नासाठी पुरेशी माहिती उपलब्ध नाही.",
     "mr": "उपलब्ध अधिकृत कृषी संदर्भ दस्तऐवजांमध्ये या प्रश्नासाठी पुरेशी माहिती उपलब्ध नाही.",
+    "bengali": "উপলব্ধ সরকারি কৃষি রেফারেন্স নথিতে এই প্রশ্নের উত্তর দেওয়ার জন্য পর্যাপ্ত প্রমাণিত তথ্য নেই।",
+    "bn": "উপলব্ধ সরকারি কৃষি রেফারেন্স নথিতে এই প্রশ্নের উত্তর দেওয়ার জন্য পর্যাপ্ত প্রমাণিত তথ্য নেই।",
     "roman_hi": "Uplabdh official krishi reference documents mein is sawaal ke liye paryapt pramanit jankari nahi hai.",
     "roman_gu": "Uplabdh official krishi reference documents ma aa prashna mate purti mahiti nathi.",
     "roman_mr": "Uplabdh official krishi reference documents madhye ya prashnasathi pureshee mahiti nahi.",
@@ -73,6 +77,7 @@ class SourceGroundedAnswerGenerator:
             "hindi": "hi", "hi": "hi",
             "gujarati": "gu", "gu": "gu",
             "marathi": "mr", "mr": "mr",
+            "bengali": "bn", "bn": "bn",
             "roman_hi": "roman_hi",
             "roman_gu": "roman_gu",
             "roman_mr": "roman_mr",
@@ -100,13 +105,15 @@ class SourceGroundedAnswerGenerator:
                 return "english"
             return "roman_hi" if hi_hits > 0 else "english"
 
-        # Native scripts (Devanagari, Gujarati)
+        # Native scripts (Devanagari, Gujarati, Bengali)
         if lang in ("hi", "hindi"):
             return "hindi"
         if lang in ("gu", "gujarati"):
             return "gujarati"
         if lang in ("mr", "marathi"):
             return "marathi"
+        if lang in ("bn", "bengali"):
+            return "bengali"
 
         # Fallback to query understanding if available
         if query_understanding and query_understanding.language:
@@ -120,6 +127,8 @@ class SourceGroundedAnswerGenerator:
                 return "gujarati"
             if q_lang in ("mr", "marathi"):
                 return "marathi"
+            if q_lang in ("bn", "bengali"):
+                return "bengali"
 
         return "english"
 
@@ -159,7 +168,7 @@ class SourceGroundedAnswerGenerator:
 
         # Score sentences by term overlap with query/entities, excluding common function stopwords
         from agriculture_slm.rag.retriever import COMMON_STOPWORDS
-        raw_q_terms = set(re.findall(r"[\w\u0900-\u097F\u0A80-\u0AFF]+", query.lower()))
+        raw_q_terms = set(re.findall(r"[\w\u0900-\u097F\u0980-\u09FF\u0A80-\u0AFF]+", query.lower()))
         q_terms = {t for t in raw_q_terms if t not in COMMON_STOPWORDS and len(t) > 2}
 
         # Expand query terms with specific entities
@@ -180,7 +189,7 @@ class SourceGroundedAnswerGenerator:
 
         scored_sentences = []
         for s in valid_sentences:
-            s_words = {t for t in re.findall(r"[\w\u0900-\u097F\u0A80-\u0AFF]+", s.lower()) if t not in COMMON_STOPWORDS}
+            s_words = {t for t in re.findall(r"[\w\u0900-\u097F\u0980-\u09FF\u0A80-\u0AFF]+", s.lower()) if t not in COMMON_STOPWORDS}
             overlap = len(q_terms.intersection(s_words))
             # Strongly prioritize sentences that contain targeted agronomic stages or entities
             if any(term in s_words for term in ["crown", "cri", "tajmool", "ताजमूल", "मुकुट", "100", "फेरोमोन", "ટ્રેપ", "ટ્રાઇકોગ્રામા"]):
@@ -268,7 +277,8 @@ class SourceGroundedAnswerGenerator:
             c_lang = cand.chunk.metadata.language.lower()
             if (lang in ("hi", "hindi") and c_lang in ("hi", "hindi")) or \
                (lang in ("mr", "marathi") and c_lang in ("mr", "marathi")) or \
-               (lang in ("gu", "gujarati") and c_lang in ("gu", "gujarati")):
+               (lang in ("gu", "gujarati") and c_lang in ("gu", "gujarati")) or \
+               (lang in ("bn", "bengali") and c_lang in ("bn", "bengali")):
                 if cand.score >= top_result.score * 0.65:
                     top_result = cand
                     break

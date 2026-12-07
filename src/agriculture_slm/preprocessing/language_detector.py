@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 from agriculture_slm.preprocessing.script_detector import ScriptInfo, detect_script
 
 # Regex tokenization for words
-WORD_RE = re.compile(r"[A-Za-z]+|[\u0900-\u097F]+|[\u0A80-\u0AFF]+")
+WORD_RE = re.compile(r"[A-Za-z]+|[\u0900-\u097F]+|[\u0980-\u09FF]+|[\u0A80-\u0AFF]+")
 
 
 # Devanagari Lexical & Morphological Cues for Marathi
@@ -204,12 +204,20 @@ def detect_language(
             is_mixed=False,
         )
 
-    # 1. Multi-script mixed query (e.g., Devanagari + Latin, Gujarati + Latin)
+    # 1. Multi-script mixed query (e.g., Devanagari + Latin, Gujarati + Latin, Bengali + Latin)
     if len(script_info.detected_scripts) > 1 or script_info.primary_script == "mixed":
         has_deva = "devanagari" in script_info.detected_scripts
         has_guj = "gujarati" in script_info.detected_scripts
+        has_ben = "bengali" in script_info.detected_scripts
         has_lat = "latin" in script_info.detected_scripts
 
+        if has_ben and has_lat:
+            return LanguageDetectionResult(
+                language="mixed",
+                confidence=0.90,
+                detection_method="multiscript_bengali_latin",
+                is_mixed=True,
+            )
         if has_guj and has_lat:
             return LanguageDetectionResult(
                 language="mixed",
@@ -234,7 +242,16 @@ def detect_language(
             is_mixed=True,
         )
 
-    # 2. Native Gujarati Script
+    # 2. Native Bengali Script
+    if script_info.primary_script == "bengali":
+        return LanguageDetectionResult(
+            language="bn",
+            confidence=0.98,
+            detection_method="script_direct_bengali",
+            is_mixed=False,
+        )
+
+    # 3. Native Gujarati Script
     if script_info.primary_script == "gujarati":
         return LanguageDetectionResult(
             language="gujarati",
@@ -277,7 +294,7 @@ def detect_script_type(text: str) -> str:
     if not text or not text.strip():
         return "unknown"
     script_info = detect_script(text)
-    if script_info.primary_script == "devanagari" or script_info.primary_script == "gujarati":
+    if script_info.primary_script in ("devanagari", "gujarati", "bengali"):
         return "native"
     if script_info.primary_script == "latin":
         return "roman"

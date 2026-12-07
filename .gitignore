@@ -117,3 +117,5 @@ __pycache__/
 venv/
 __pycache__/
 *.pyc
+
+reports/demo/*.mp4

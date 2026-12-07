@@ -21,6 +21,8 @@ LANG_CODE_MAP = {
     "hindi": "hi",
     "gujarati": "gu",
     "marathi": "mr",
+    "bengali": "bn",
+    "bn": "bn",
     "english": "en",
     "mixed": "mixed",
     "unknown": "unknown",
@@ -53,7 +55,7 @@ class RuleBasedQueryParser:
         raw_script = prep_res["detected_script"]
 
         # Map script to schema format ('native', 'roman', 'mixed', 'unknown')
-        if raw_script in ("devanagari", "gujarati"):
+        if raw_script in ("devanagari", "gujarati", "bengali"):
             script_label = "native"
         elif raw_script == "latin":
             script_label = "roman"

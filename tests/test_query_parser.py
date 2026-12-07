@@ -233,5 +233,141 @@ class TestQueryUnderstanding(unittest.TestCase):
         self.assertEqual(out3.query_category, "unknown")
 
 
+class TestBengaliQueryUnderstanding(unittest.TestCase):
+    """Phase 2 test suite for Bengali native-script and mixed rule-based query understanding."""
+
+    def setUp(self) -> None:
+        self.parser = RuleBasedQueryParser()
+
+    def test_bn_01_all_ten_crops_identification(self) -> None:
+        crop_cases = [
+            ("ধানের চাষ", "rice"),
+            ("আলুতে সার", "potato"),
+            ("গমে সেচ", "wheat"),
+            ("টমেটোর পাতা", "tomato"),
+            ("পাটের বীজ", "jute"),
+            ("ভুট্টার পোকা", "maize"),
+            ("সরিষার তেল", "mustard"),
+            ("বেগুনে রোগ", "brinjal"),
+            ("পেঁয়াজের দাম", "onion"),
+            ("আখের ক্ষেত", "sugarcane"),
+        ]
+        for query, expected_crop in crop_cases:
+            out = self.parser.parse(query)
+            self.assertEqual(out.crop, expected_crop, f"Failed for: {query}")
+            self.assertEqual(out.language, "bn")
+            self.assertEqual(out.script, "native")
+            self.assertGreater(out.confidence.crop, 0.8)
+
+    def test_bn_02_disease_brown_spots(self) -> None:
+        out = self.parser.parse("ধানের পাতায় বাদামী দাগ পড়ছে কেন?")
+        self.assertEqual(out.crop, "rice")
+        self.assertEqual(out.query_category, "disease")
+        self.assertEqual(out.specific_entity, "brown spots")
+        self.assertEqual(out.language, "bn")
+        self.assertEqual(out.script, "native")
+
+    def test_bn_03_disease_leaf_yellowing(self) -> None:
+        out = self.parser.parse("টমেটো গাছের পাতা হলুদ হয়ে যাচ্ছে।")
+        self.assertEqual(out.crop, "tomato")
+        self.assertEqual(out.query_category, "disease")
+        self.assertEqual(out.specific_entity, "leaf yellowing")
+        self.assertEqual(out.language, "bn")
+        self.assertEqual(out.script, "native")
+
+    def test_bn_04_pest_attack(self) -> None:
+        out = self.parser.parse("বেগুন গাছে পোকামাকড়ের আক্রমণ হয়েছে কী করব?")
+        self.assertEqual(out.crop, "brinjal")
+        self.assertEqual(out.query_category, "pest")
+        self.assertEqual(out.specific_entity, "pest insect")
+        self.assertEqual(out.language, "bn")
+
+    def test_bn_05_pest_stem_borer(self) -> None:
+        out = self.parser.parse("ধানে মাজরা পোকা দমনের উপায় কী?")
+        self.assertEqual(out.crop, "rice")
+        self.assertEqual(out.query_category, "pest")
+        self.assertEqual(out.specific_entity, "stem borer")
+
+    def test_bn_06_fertilizer_application(self) -> None:
+        out = self.parser.parse("আলুতে কী সার ব্যবহার করব?")
+        self.assertEqual(out.crop, "potato")
+        self.assertEqual(out.query_category, "fertilizer")
+        self.assertEqual(out.specific_entity, "fertilizer application")
+        self.assertEqual(out.language, "bn")
+
+    def test_bn_07_fertilizer_sar_proyog(self) -> None:
+        out = self.parser.parse("ভুট্টা চাষে সার প্রয়োগের নিয়ম কী?")
+        self.assertEqual(out.crop, "maize")
+        self.assertEqual(out.query_category, "fertilizer")
+        self.assertEqual(out.specific_entity, "fertilizer application")
+
+    def test_bn_08_irrigation_first_schedule(self) -> None:
+        out = self.parser.parse("গমে প্রথম সেচ কখন দিতে হবে?")
+        self.assertEqual(out.crop, "wheat")
+        self.assertEqual(out.query_category, "irrigation")
+        self.assertEqual(out.specific_entity, "irrigation schedule")
+        self.assertEqual(out.language, "bn")
+
+    def test_bn_09_seed_sowing_time(self) -> None:
+        out = self.parser.parse("সরিষার বীজ বপন করার সঠিক সময় কখন?")
+        self.assertEqual(out.crop, "mustard")
+        self.assertEqual(out.query_category, "seed")
+        self.assertEqual(out.specific_entity, "sowing time")
+        self.assertEqual(out.language, "bn")
+
+    def test_bn_10_weed_control(self) -> None:
+        out = self.parser.parse("আখের জমিতে আগাছা দমন কীভাবে করব?")
+        self.assertEqual(out.crop, "sugarcane")
+        self.assertEqual(out.query_category, "weed")
+        self.assertEqual(out.specific_entity, "weed control")
+
+    def test_bn_11_soil_testing(self) -> None:
+        out = self.parser.parse("ধান চাষের আগে মাটি পরীক্ষা কোথায় করব?")
+        self.assertEqual(out.crop, "rice")
+        self.assertEqual(out.query_category, "soil")
+        self.assertEqual(out.specific_entity, "soil testing")
+
+    def test_bn_12_weather_advisory(self) -> None:
+        out = self.parser.parse("আগামীকাল বৃষ্টিপাত ও আবহাওয়া কেমন থাকবে?")
+        self.assertIsNone(out.crop)
+        self.assertEqual(out.query_category, "weather")
+        self.assertEqual(out.specific_entity, "weather advisory")
+        self.assertEqual(out.language, "bn")
+
+    def test_bn_13_market_price(self) -> None:
+        out = self.parser.parse("আজ পেঁয়াজের বাজার দর কত?")
+        self.assertEqual(out.crop, "onion")
+        self.assertEqual(out.query_category, "market_price")
+        self.assertEqual(out.specific_entity, "market price")
+
+    def test_bn_14_government_scheme(self) -> None:
+        out = self.parser.parse("কৃষকদের জন্য কৃষি ভর্তুকি ও সরকারি প্রকল্প কী কী আছে?")
+        self.assertIsNone(out.crop)
+        self.assertEqual(out.query_category, "government_scheme")
+        self.assertEqual(out.specific_entity, "government scheme")
+
+    def test_bn_15_general_advisory(self) -> None:
+        out = self.parser.parse("পাট চাষ সম্পর্কে পরামর্শ দিন")
+        self.assertEqual(out.crop, "jute")
+        self.assertEqual(out.query_category, "general_advisory")
+        self.assertEqual(out.specific_entity, "cultivation practices")
+
+    def test_bn_16_unknown_query_and_mixed_bengali_english(self) -> None:
+        unknown_out = self.parser.parse("আজকের তাজা খবর কী?")
+        self.assertIsNone(unknown_out.crop)
+        self.assertEqual(unknown_out.query_category, "unknown")
+        self.assertIsNone(unknown_out.specific_entity)
+        self.assertEqual(unknown_out.language, "bn")
+        self.assertEqual(unknown_out.confidence.crop, 0.0)
+        self.assertEqual(unknown_out.confidence.query_category, 0.0)
+
+        mixed_out = self.parser.parse("ভুট্টার stem borer control কীভাবে করব?")
+        self.assertEqual(mixed_out.crop, "maize")
+        self.assertEqual(mixed_out.query_category, "pest")
+        self.assertEqual(mixed_out.specific_entity, "stem borer")
+        self.assertEqual(mixed_out.language, "mixed")
+        self.assertEqual(mixed_out.script, "mixed")
+
+
 if __name__ == "__main__":
     unittest.main()

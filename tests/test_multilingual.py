@@ -149,6 +149,53 @@ class TestMultilingualPreprocessing(unittest.TestCase):
         self.assertEqual(res["original_query"], raw_text)
         self.assertEqual(res["normalized_query"], "Kisan query with HTML and raw casing!")
 
+    def test_16_bengali_native_only(self) -> None:
+        text = "টমেটো গাছের পাতা হলুদ হয়ে যাচ্ছে।"
+        sc = detect_script(text)
+        self.assertEqual(sc.primary_script, "bengali")
+        self.assertEqual(sc.detected_scripts, ["bengali"])
+        self.assertNotIn("devanagari", sc.script_distribution)
+
+        res = process_query(text)
+        self.assertEqual(res["original_query"], text)
+        self.assertEqual(res["detected_script"], "bengali")
+        self.assertEqual(res["detected_language"], "bn")
+        self.assertEqual(res["detection_method"], "script_direct_bengali")
+        self.assertFalse(res["is_mixed_language"])
+        self.assertGreaterEqual(res["language_confidence"], 0.9)
+
+    def test_17_bengali_english_mixed(self) -> None:
+        text = "ধানের leaf spot রোগের treatment কী?"
+        res = process_query(text)
+        self.assertEqual(res["original_query"], text)
+        self.assertEqual(res["detected_script"], "mixed")
+        self.assertEqual(res["detected_language"], "mixed")
+        self.assertEqual(res["detection_method"], "multiscript_bengali_latin")
+        self.assertTrue(res["is_mixed_language"])
+
+    def test_18_bengali_numbers_and_punctuation(self) -> None:
+        text = "গমে প্রথম সেচ ২০-২৫ দিন পর (20-25) দিতে হবে! কী সার দেব?"
+        sc = detect_script(text)
+        self.assertEqual(sc.primary_script, "bengali")
+        self.assertEqual(sc.detected_scripts, ["bengali"])
+        res = process_query(text)
+        self.assertEqual(res["detected_language"], "bn")
+        self.assertFalse(res["is_mixed_language"])
+
+        text_pure_bn = "গমে প্রথম সেচ ২০-২৫ দিন পর দিতে হবে।"
+        sc_pure = detect_script(text_pure_bn)
+        self.assertEqual(sc_pure.primary_script, "bengali")
+        self.assertEqual(sc_pure.detected_scripts, ["bengali"])
+        res_pure = process_query(text_pure_bn)
+        self.assertEqual(res_pure["detected_language"], "bn")
+
+    def test_19_english_regression(self) -> None:
+        text = "When should the first irrigation be applied in wheat?"
+        res = process_query(text)
+        self.assertEqual(res["detected_script"], "latin")
+        self.assertEqual(res["detected_language"], "english")
+        self.assertFalse(res["is_mixed_language"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ crops:
     canonical: "wheat"
     stems:
       devanagari: ["गेहूं", "गेहुं", "गेहूँ", "गहू", "गव्ह"]
+      bengali: ["গম"]
       gujarati: ["ઘઉં"]
       roman: ["gehu", "gehun", "gehoon", "ghau", "gahu", "gahv"]
     exact_aliases:
@@ -17,6 +18,7 @@ crops:
     canonical: "rice"
     stems:
       devanagari: ["धान", "चावल", "भात", "तांदूळ", "तांदुळ"]
+      bengali: ["ধান", "চাল"]
       gujarati: ["ડાંગર", "ચોખા"]
       roman: ["rice", "paddy", "dhan", "dhaan", "bhat", "tandul", "chawal", "dangar", "dhan-2"]
     exact_aliases: []
@@ -33,6 +35,7 @@ crops:
     canonical: "mustard"
     stems:
       devanagari: ["सरसों", "सरसो", "राई", "राय", "मोहरी", "तोड़िया"]
+      bengali: ["সরিষা", "সরষে"]
       gujarati: ["રાઈ", "સરસવ"]
       roman: ["mustard", "sarson", "sarso", "rai", "rayo", "raai", "mohari", "toria"]
     exact_aliases: []
@@ -41,6 +44,7 @@ crops:
     canonical: "potato"
     stems:
       devanagari: ["आलू", "आलु", "बटाटा", "बटाट"]
+      bengali: ["আলু"]
       gujarati: ["બટાકા", "બટાટા", "બટેટા"]
       roman: ["potato", "aloo", "aalu", "alu", "batata", "batate", "bataka"]
     exact_aliases: []
@@ -49,6 +53,7 @@ crops:
     canonical: "tomato"
     stems:
       devanagari: ["टमाटर", "टोमॅटो", "टोमेटो"]
+      bengali: ["টমেটো"]
       gujarati: ["ટમેટા", "ટામેટા", "ટમેટું", "ટામેટુ"]
       roman: ["tomato", "tamatar", "tometo", "tamato", "tameta", "tamata"]
     exact_aliases: []
@@ -57,6 +62,7 @@ crops:
     canonical: "onion"
     stems:
       devanagari: ["प्याज", "कांदा", "कांद"]
+      bengali: ["পেঁয়াজ", "পিঁয়াজ"]
       gujarati: ["ડુંગળી", "ડુંગળ"]
       roman: ["onion", "pyaz", "pyaaj", "kanda", "dungri", "dungli"]
     exact_aliases: []
@@ -73,8 +79,16 @@ crops:
     canonical: "brinjal"
     stems:
       devanagari: ["बैंगन", "वांगी", "वांगे"]
+      bengali: ["বেগুন"]
       gujarati: ["રીંગણ", "રીંગણા"]
       roman: ["brinjal", "eggplant", "baingan", "vangi", "ringan", "reengan", "aubergine"]
+    exact_aliases: []
+
+  jute:
+    canonical: "jute"
+    stems:
+      bengali: ["পাট"]
+      roman: ["jute", "pat"]
     exact_aliases: []
 
   soybean:
@@ -121,6 +135,7 @@ crops:
     canonical: "sugarcane"
     stems:
       devanagari: ["गन्ना", "ऊस"]
+      bengali: ["আখ"]
       gujarati: ["શેરડી"]
       roman: ["sugarcane", "ganna", "oos", "us", "sherdi"]
     exact_aliases: []
@@ -137,6 +152,7 @@ crops:
     canonical: "maize"
     stems:
       devanagari: ["मक्का", "मका"]
+      bengali: ["ভুট্টা"]
       gujarati: ["મકાઈ"]
       roman: ["maize", "corn", "makka", "makki", "makkai", "kanki"]
     exact_aliases: []
@@ -237,19 +253,19 @@ category_patterns:
       - pattern: "(?:pink\\s*bollworm|bollworm|गुलाबी\\s*सुंडी|बोंडअळी)"
         entity: "pink bollworm"
         confidence: 0.95
-      - pattern: "(?:stem\\s*borer|shoot\\s*borer|stem\\s*borar|shoot\\s*borar|borar|borer|तना\\s*छेदक|खोडकीड)"
+      - pattern: "(?:stem\\s*borer|shoot\\s*borer|stem\\s*borar|shoot\\s*borar|borar|borer|तना\\s*छेदक|खोडकीड|মাজরা\\s*পোকা)"
         entity: "stem borer"
         confidence: 0.95
-      - pattern: "(?:fruit\\s*borer|फल\\s*छेदक|फळपोखरी)"
+      - pattern: "(?:fruit\\s*borer|फल\\s*छेदक|फळपोखरी|ফল\\s*ছিদ্রকারী\\s*পোকা)"
         entity: "fruit borer"
         confidence: 0.95
-      - pattern: "(?:white\\s*fly|whitefly|सफेद\\s*मक्खी|पांढरी\\s*माशी)"
+      - pattern: "(?:white\\s*fly|whitefly|सफेद\\s*मक्खी|पांढरी\\s*माशी|সাদা\\s*মাছি)"
         entity: "whitefly"
         confidence: 0.95
       - pattern: "(?:fall\\s*armyworm|armyworm|सैनिक\\s*कीट)"
         entity: "armyworm"
         confidence: 0.95
-      - pattern: "(?:aphids?|माहू|मोवा|मावा)"
+      - pattern: "(?:aphids?|माहू|मोवा|मावा|জাব\\s*পোকা)"
         entity: "aphids"
         confidence: 0.90
       - pattern: "(?:thrips?|थ्रिप्स|चुरडा)"
@@ -261,16 +277,16 @@ category_patterns:
       - pattern: "(?:white\\s*grub|grub|सफेद\\s*गिंडार|हुमणी)"
         entity: "white grub"
         confidence: 0.90
-      - pattern: "(?:termite|दीमक|वाळवी)"
+      - pattern: "(?:termite|दीमक|वाळवी|উইপোকা)"
         entity: "termites"
         confidence: 0.90
-      - pattern: "(?:caterpillar|larva|elli|illi|सुंडी|अळी|ઇયળ|ઈયળ|iyad)"
+      - pattern: "(?:caterpillar|larva|elli|illi|सुंडी|अळी|ઇયળ|ઈયળ|iyad|লেদা\\s*পোকা)"
         entity: "caterpillar larva"
         confidence: 0.85
-      - pattern: "(?:sucking\\s*pest|चूसक\\s*कीट|रसशोषक\\s*कीड)"
+      - pattern: "(?:sucking\\s*pest|चूसक\\s*कीट|रसशोषक\\s*कीड|রস\\s*শোষক\\s*পোকা)"
         entity: "sucking pest"
         confidence: 0.85
-      - pattern: "(?:કીડા|કીડી|કીટ|कीड़ा|कीड़े|कीट|कीड|किडे|keeda|kida|kide|insect|pest\\s*attack|pest)"
+      - pattern: "(?:કીડા|કીડી|કીટ|कीड़ा|कीड़े|कीट|कीड|किडे|পোকামাকড়(?:ের\\s*আক্রমণ)?|পোকা(?:র\\s*আক্রমণ)?|keeda|kida|kide|insect|pest\\s*attack|pest)"
         entity: "pest insect"
         confidence: 0.80
 
@@ -287,31 +303,31 @@ category_patterns:
       - pattern: "(?:black\\s*rust|काला\\s*रतुआ)"
         entity: "black rust"
         confidence: 0.95
-      - pattern: "(?:bacterial\\s*leaf\\s*blight|blight|ब्लाइट|झुलसा|करपा|karpa)"
+      - pattern: "(?:bacterial\\s*leaf\\s*blight|blight|ब्लाइट|झुलसा|करपा|karpa|পাতা\\s*ঝলসানো|ঝলসা\\s*রোগ|ব্লাইট)"
         entity: "leaf blight"
         confidence: 0.90
       - pattern: "(?:root\\s*rot|कॉलर\\s*रॉट|जड़\\s*सड़न|मूळकूज)"
         entity: "root rot"
         confidence: 0.90
-      - pattern: "(?:powdery\\s*mildew|mildew|भभूतिया|भुरी)"
+      - pattern: "(?:powdery\\s*mildew|mildew|भभूतिया|भुरी|পাউডারি\\s*মিলডিউ)"
         entity: "powdery mildew"
         confidence: 0.90
       - pattern: "(?:yellow\\s*mosaic|mosaic\\s*virus|मोज़ेक)"
         entity: "yellow mosaic"
         confidence: 0.95
-      - pattern: "(?:wilt|मुरझान|उकठा|सुकवा|વિલ્ટ)"
+      - pattern: "(?:wilt|मुरझान|उकठा|सुकवा|વિલ્ટ|ঢলে\\s*পড়া)"
         entity: "wilt"
         confidence: 0.90
       - pattern: "(?:canker|anthracnose|downy\\s*mildew)"
         entity: "fungal disease"
         confidence: 0.90
-      - pattern: "(?:rog\\b|disease\\b|रोग\\b|રોગ\\b)"
+      - pattern: "(?:rog\\b|disease\\b|रोग\\b|રોગ\\b|রোগ(?:ের)?(?:\\b|$|\\s))"
         entity: "crop disease"
         confidence: 0.75
-      - pattern: "(?:भूरे\\s*धब्बे|brown\\s*spots?)"
+      - pattern: "(?:भूरे\\s*धब्बे|brown\\s*spots?|বাদামী\\s*দাগ|বাদামি\\s*দাগ)"
         entity: "brown spots"
         confidence: 0.90
-      - pattern: "(?:पाने\\s*पिवळी|पान\\s*पिवळी|પાંદડા\\s*પીળા|pan\\s*pila|pila\\s*thay)"
+      - pattern: "(?:पाने\\s*पिवळी|पान\\s*पिवळी|પાંદડા\\s*પીળા|পাতা\\s*হলুদ\\s*(?:হওয়া|হয়ে|হচ্ছে)|হলুদ\\s*পাতা|pan\\s*pila|pila\\s*thay)"
         entity: "leaf yellowing"
         confidence: 0.85
       - pattern: "(?:patte\\s*yellow|yellow\\s*leaves?|yellow\\s*leaf)"
@@ -327,10 +343,10 @@ category_patterns:
       - pattern: "(?:पत्ते\\s*पीले|पत्ती\\s*पीली|patte\\s*peele|patti\\s*pili|patti\\s*peeli|patte\\s*pile|pile\\s*ho|peele\\s*ho)"
         entity: "yellowing leaves"
         confidence: 0.85
-      - pattern: "(?:flower\\s*drop|फूल\\s*झड़|फूल\\s*गळणे)"
+      - pattern: "(?:flower\\s*drop|फूल\\s*झड़|फूल\\s*गळणे|ফুল\\s*ঝরে\\s*পড়া)"
         entity: "flower drop"
         confidence: 0.80
-      - pattern: "(?:curling|पत्ती\\s*सिकुड़|कोकड़ा)"
+      - pattern: "(?:curling|पत्ती\\s*सिकुड़|कोकड़ा|পাতা\\s*কুঁকড়ে\\s*যাওয়া)"
         entity: "leaf curling"
         confidence: 0.80
 
@@ -338,13 +354,13 @@ category_patterns:
   irrigation:
     confidence: 0.85
     patterns:
-      - pattern: "(?:drip\\s*irrigation|ड्रिप|ठिबक)"
+      - pattern: "(?:drip\\s*irrigation|ड्रिप|ठिबक|ড্রিপ\\s*সেচ)"
         entity: "drip irrigation"
         confidence: 0.90
-      - pattern: "(?:sprinkler|फव्वारा|तुषार)"
+      - pattern: "(?:sprinkler|फव्वारा|तुषार|স্প্রিংকলার\\s*সেচ)"
         entity: "sprinkler irrigation"
         confidence: 0.90
-      - pattern: "(?:irrigation|watering|paani\\s*dena|pani\\s*kitna|पानी\\s*कितना|पाणी\\s*किती|पाणी\\s*द्यावे|પાણી\\s*આપવું|सिंचाई|पाणी|સિંચાઈ|paani|pani)"
+      - pattern: "(?:irrigation|watering|paani\\s*dena|pani\\s*kitna|पानी\\s*कितना|पाणी\\s*किती|पाणी\\s*द्यावे|પાણી\\s*આપવું|सिंचाई|पाणी|સિંચાઈ|(?:প্রথম\\s*)?সেচ|পানি\\s*দেওয়া|জল\\s*সেচ|paani|pani)"
         entity: "irrigation schedule"
         confidence: 0.80
 
@@ -352,25 +368,25 @@ category_patterns:
   fertilizer:
     confidence: 0.85
     patterns:
-      - pattern: "(?:urea|यूरिया|युरिया)"
+      - pattern: "(?:urea|यूरिया|युरिया|ইউরিয়া)"
         entity: "urea"
         confidence: 0.90
-      - pattern: "(?:dap|डीएपी)"
+      - pattern: "(?:dap|डीएपी|ডিএপি)"
         entity: "DAP"
         confidence: 0.90
-      - pattern: "(?:npk|एनपीके)"
+      - pattern: "(?:npk|एनपीके|এনপিকে)"
         entity: "NPK"
         confidence: 0.90
-      - pattern: "(?:potash|mop|पोटाश)"
+      - pattern: "(?:potash|mop|पोटाश|পটাশ)"
         entity: "potash"
         confidence: 0.90
-      - pattern: "(?:zinc|जिंक|झिंक)"
+      - pattern: "(?:zinc|जिंक|झिंक|জিংক|দস্তা)"
         entity: "zinc"
         confidence: 0.85
-      - pattern: "(?:boron|बोरॉन)"
+      - pattern: "(?:boron|बोरॉन|বোরন)"
         entity: "boron"
         confidence: 0.85
-      - pattern: "(?:fertilizer\\s*dose|khad|khatar|खाद|खत|खते|ખાતર|fertilizer)"
+      - pattern: "(?:fertilizer\\s*dose|khad|khatar|खाद|खत|खते|ખાતર|সার\\s*প্রয়োগ|সার|fertilizer)"
         entity: "fertilizer application"
         confidence: 0.80
 
@@ -378,7 +394,7 @@ category_patterns:
   weed:
     confidence: 0.85
     patterns:
-      - pattern: "(?:weed\\s*control|herbicide|खरपतवार|तण|તણ|nindai|kharpatwar)"
+      - pattern: "(?:weed\\s*control|herbicide|खरपतवार|तण|તણ|আগাছা\\s*দমন|আগাছা|nindai|kharpatwar)"
         entity: "weed control"
         confidence: 0.90
 
@@ -386,16 +402,16 @@ category_patterns:
   seed:
     confidence: 0.85
     patterns:
-      - pattern: "(?:seed\\s*rate|बीज\\s*दर|बियाणे\\s*दर)"
+      - pattern: "(?:seed\\s*rate|बीज\\s*दर|बियाणे\\s*दर|বীজের\\s*হার|বীজ\\s*হার)"
         entity: "seed rate"
         confidence: 0.90
-      - pattern: "(?:seed\\s*treatment|बीज\\s*उपचार|बीज\\s*संस्कार)"
+      - pattern: "(?:seed\\s*treatment|बीज\\s*उपचार|बीज\\s*संस्कार|বীজ\\s*শোধন)"
         entity: "seed treatment"
         confidence: 0.90
-      - pattern: "(?:variet(?:y|ies)|किस्म|वाण|જાત)"
+      - pattern: "(?:variet(?:y|ies)|किस्म|वाण|જાત|উন্নত\\s*জাত|জাত)"
         entity: "crop variety"
         confidence: 0.85
-      - pattern: "(?:sowing\\s*time|बुवाई|पेरणी|વાવણી|लागवड(?:ीसाठी|ीचा\\s*काळ|ीची\\s*वेळ)?)"
+      - pattern: "(?:sowing\\s*time|बुवाई|पेरणी|વાવણી|বীজ\\s*বপন|বপনের\\s*সময়|রোপণ|लागवड(?:ीसाठी|ीचा\\s*काळ|ीची\\s*वेळ)?)"
         entity: "sowing time"
         confidence: 0.80
 
@@ -403,10 +419,10 @@ category_patterns:
   soil:
     confidence: 0.85
     patterns:
-      - pattern: "(?:soil\\s*testing|मिट्टी\\s*जांच|माती\\s*परीक्षण)"
+      - pattern: "(?:soil\\s*testing|मिट्टी\\s*जांच|माती\\s*परीक्षण|মাটি\\s*পরীক্ষা)"
         entity: "soil testing"
         confidence: 0.90
-      - pattern: "(?:soil|मिट्टी|माती|જમીન)"
+      - pattern: "(?:soil|मिट्टी|माती|જમીન|মাটি(?:র\\s*স্বাস্থ্য|র)?)"
         entity: "soil health"
         confidence: 0.75
 
@@ -414,7 +430,7 @@ category_patterns:
   weather:
     confidence: 0.85
     patterns:
-      - pattern: "(?:weather|rainfall|तापमान|मौसम|हवामान|हવામાન|વરસાદ|बारिश|\\brain\\b)"
+      - pattern: "(?:weather|rainfall|तापमान|मौसम|हवामान|हવામાન|વરસાદ|बारिश|আবহাওয়া|বৃষ্টিপাত|বৃষ্টি|তাপমাত্রা|\\brain\\b)"
         entity: "weather advisory"
         confidence: 0.85
 
@@ -422,7 +438,7 @@ category_patterns:
   market_price:
     confidence: 0.85
     patterns:
-      - pattern: "(?:mandi\\s*bhav|market\\s*price|भाव|बाजार\\s*भाव|દર|किंमत)"
+      - pattern: "(?:mandi\\s*bhav|market\\s*price|भाव|बाजार\\s*भाव|દર|किंमत|বাজার\\s*দর|বাজার\\s*দাম|দাম|মূল্য)"
         entity: "market price"
         confidence: 0.85
 
@@ -430,6 +446,6 @@ category_patterns:
   government_scheme:
     confidence: 0.85
     patterns:
-      - pattern: "(?:pm\\s*kisan|pmfby|kcc|योजना|सब्सिडी|अनुदान|विमा)"
+      - pattern: "(?:pm\\s*kisan|pmfby|kcc|योजना|सब्सिडी|अनुदान|विमा|সরকারি\\s*প্রকল্প|কৃষি\\s*ভর্তুকি|ভর্তুকি|ফসল\\s*বীমা|প্রকল্প)"
         entity: "government scheme"
         confidence: 0.85

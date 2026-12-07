@@ -1,7 +1,7 @@
 # Offline Multilingual Agriculture Assistant Using Small Language Models (SLMs)
 
 > **Joint Campus Recruitment: Pre-Interview Assignment Submission**  
-> Candidate Technical Deliverable | Status: **120 Tests Passed (100%)** | Verified on Windows x64 (`.venv` Python 3.12.5)
+> Candidate Technical Deliverable | Status: **150 Tests Passed (100%)** | Verified on Windows x64 (`.venv` Python 3.12.5)
 
 ---
 
@@ -158,12 +158,18 @@ Task 1 fine-tuning was conducted on an NVIDIA GPU using the following verified c
 
 ### 11.1 Automated Regression Test Suite
 Executed from the project root in the dedicated `.venv` Python 3.12.5 environment:
-- **Total Tests Collected:** **120**
-- **Passed:** **120** (100.0%)
+- **Total Tests Collected:** **150**
+- **Passed:** **150** (100.0%)
 - **Failed:** **0**
 - **Skipped:** **0**
-- **Execution Duration:** **6.21 seconds**
+- **Execution Duration:** **8.84 seconds**
 - **Environment:** Python 3.12.5, pytest 8.4.2, project `.venv` interpreter.
+
+> *Note:* Unit/regression test success (`150/150`) verifies software and pipeline behavior; it is distinct from Task 1 neural model accuracy. On `scripts/test_inference_smoke.py` (`.venv-gpu`), the Stage A LoRA adapter produced **3/3** valid JSON and **3/3** required structure, but **1/3** exact prediction matches (**`FAIL`**, with Marathi and Hindi category/entity mismatches).
+
+### 11.1b Bengali Prototype Status (Evaluation Only — Corpus Not Approved)
+- **Metrics (34-case prototype evaluation):** Script detection **24/24**, strict language detection (`bn`) **20/24** (`4/4` code-mixed -> `mixed`), rule-based crop **24/24**, category **22/24**, entity exact match **18/24**, synthetic fixture retrieval **3/3** (*synthetic test fixtures only, not genuine source retrieval*), abstention/KVK-KCC routing **2/2**, safety refusals **5/5**.
+- **Neural & Corpus Boundaries:** No Bengali Stage A LoRA training or evaluation has been completed, **no verified and licensed Bengali source corpus is available**, and production Bengali RAG ingestion is **NOT APPROVED**.
 
 ### 11.2 Task 1: Three-Way Model Evaluation (100-Query Protected Benchmark)
 Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` using strict protocol isolation (1 contaminated duplicate record excluded from primary metrics, 7 missing-intent records excluded from category F1):
@@ -322,7 +328,7 @@ python scripts/run_rag_pipeline.py --query "How much endosulfan should I spray p
 
 ## 16. How to Run Automated Tests
 
-Execute the complete 120-test regression suite covering preprocessing, query understanding, BM25 retrieval, agrochemical safety guards, dosage withholding, and benchmark integrity:
+Execute the complete 150-test regression suite covering preprocessing, query understanding, BM25 retrieval, Bengali prototype compatibility, agrochemical safety guards, dosage withholding, and benchmark integrity:
 
 ```powershell
 python -m pytest -v
@@ -336,18 +342,20 @@ rootdir: D:\study\interview\Pre-Interview Assignments
 configfile: pyproject.toml
 testpaths: tests
 plugins: cov-6.3.0
-collected 120 items
+collected 150 items
 
-tests/test_multilingual.py ...............                               [ 12%]
-tests/test_preprocessing.py ......                                       [ 17%]
-tests/test_project_setup.py .....                                        [ 21%]
-tests/test_query_parser.py ................                              [ 35%]
-tests/test_rag.py ...................................                     [ 64%]
-tests/test_rag_safety_and_retrieval.py ......................            [ 82%]
-tests/test_sft_dataset.py ........                                       [ 89%]
+tests/test_bengali_rag.py ..........                                     [  6%]
+tests/test_multilingual.py ...................                           [ 19%]
+tests/test_preprocessing.py ......                                       [ 23%]
+tests/test_project_setup.py .....                                        [ 26%]
+tests/test_query_parser.py ................................              [ 48%]
+tests/test_rag.py ...............                                        [ 58%]
+tests/test_rag_safety_and_retrieval.py ................................. [ 80%]
+.........                                                                [ 86%]
+tests/test_sft_dataset.py ........                                       [ 91%]
 tests/test_slm_evaluator.py .............                                [100%]
 
-============================ 120 passed in 6.21s ==============================
+============================ 150 passed in 8.84s ==============================
 ```
 
 ---
@@ -393,7 +401,7 @@ tests/test_slm_evaluator.py .............                                [100%]
 
 1. **Crop Coverage Boundary:** The reference document corpus covers four focus crops (**Wheat, Rice, Cotton, Tomato**). Inquiries regarding pulses, oilseeds, spices, or plantation crops trigger safe out-of-corpus abstentions. Expanding coverage across additional agro-climatic zones is an area for future work.
 2. **Tomato Cross-Lingual Dependency:** Official Tomato Package of Practices is available solely in English (ICAR-CIARI Andaman & Nicobar); Hindi queries rely on cross-lingual retrieval with source disclosure. Native Devanagari tomato POPs should be indexed in subsequent phases.
-3. **Statutory Regulatory API Synchronization:** Passing 120 software tests demonstrates that programmatic guardrails work. It does **not** constitute legal certification under the Insecticides Act, 1968. Production deployments must integrate an automated, real-time connector to the official CIBRC gazette portal.
+3. **Statutory Regulatory API Synchronization:** Passing 150 software tests demonstrates that programmatic guardrails work. It does **not** constitute legal certification under the Insecticides Act, 1968. Production deployments must integrate an automated, real-time connector to the official CIBRC gazette portal.
 4. **Stage B Neural Generator Fine-Tuning:** Generative neural model fine-tuning remains **DEFERRED / NOT READY** until a verified, large-scale multi-turn agricultural conversational dataset is constructed.
 
 ---

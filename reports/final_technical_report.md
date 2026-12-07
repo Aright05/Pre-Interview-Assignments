@@ -2,7 +2,7 @@
 
 **Project:** Offline Multilingual Agriculture Assistant | **Role:** AI Engineer Trainee Pre-Interview Submission  
 **Date:** November 30, 2026 | **Repository:** `agriculture-slm`  
-**Test Suite:** **120 passed, 0 failed, 6.21s** (`.venv` Python 3.12.5, pytest 8.4.2)  
+**Test Suite:** **150 passed, 0 failed, 8.84s** (`.venv` Python 3.12.5, pytest 8.4.2)  
 **Status:** Task 1: Pass with Limitations | Task 2: Pass with Limitations | Stage B: Deferred / Not Ready  
 
 ---
@@ -210,7 +210,7 @@ Profiled over 100 iterations of all 25 queries ($N = 2,500$ runs) on an x86_64 C
 
 ## 10. Final Submission Verdicts
 
-- **Task 1 (Query Understanding):** **`PASS WITH LIMITATIONS`** (High accuracy on Romanized queries; native-script benchmark sample size limited; 7B–14B baseline absent).
-- **Task 2 (Agricultural RAG):** **`PASS WITH LIMITATIONS`** (100% benchmark groundedness and safety compliance; 4 crops indexed; software rules do not replace statutory certification; 25-query benchmark).
+- **Task 1 (Query Understanding):** **`PASS WITH LIMITATIONS`** (63.64% crop / 0.6009 macro-F1 on Romanized 100-query benchmark; `scripts/test_inference_smoke.py` returned Valid JSON `3/3`, Structure `3/3`, Exact Matches `1/3` — **`FAIL`** on Marathi/Hindi category/entity; no Bengali LoRA training/evaluation; 7B–14B baseline absent).
+- **Task 2 (Agricultural RAG):** **`PASS WITH LIMITATIONS`** (100% benchmark groundedness and safety compliance on `en`/`hi`/`gu`/`mr` 25-query curated benchmark; software rules do not replace statutory certification; Bengali prototype achieved `24/24` script, `20/24` strict `bn`, `24/24` crop, `22/24` category, `18/24` entity, `3/3` synthetic fixture retrieval, `2/2` abstention/routing, `5/5` safety refusals, with **no verified/licensed Bengali corpus** and production Bengali RAG ingestion **NOT APPROVED**).
 - **Stage B (Generator Fine-Tuning):** **`DEFERRED / NOT READY`** (Training data scale insufficient).
 - **Submission Readiness:** **`PASS WITH LIMITATIONS`** (Core technical assignment tasks verified and reproducible; demonstration video walk-through remains pending candidate action; graphical UI stub only).

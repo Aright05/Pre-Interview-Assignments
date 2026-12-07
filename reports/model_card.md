@@ -46,7 +46,7 @@ Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` with strict format
 | **Category Macro F1 ($N=92$)** | 0.4136 | 0.2781 | **0.6009** | **+18.73%** |
 | **JSON Parse Success Rate** | 100.0% | 100.0% | **100.0%** ($100/100$) | Parity |
 
-*Baseline Disclosure:* 7B–14B open-instruct baselines were not completed due to compute limits. Regression suite: **120 passed in 6.21s** (`.venv` Python 3.12.5, pytest 8.4.2).
+*Baseline Disclosure:* 7B–14B open-instruct baselines were not completed due to compute limits. Regression suite: **150 passed, 0 failed in 8.84s** (`.venv` Python 3.12.5, pytest 8.4.2). Stage A smoke test (`scripts/test_inference_smoke.py`, `.venv-gpu`): Valid JSON **3/3**, Required structure **3/3**, Exact prediction matches **1/3** (**`FAIL`** — Marathi and Hindi native-script cases had category/entity mismatches).
 
 ---
 
@@ -55,6 +55,7 @@ Evaluated on `evaluation/test_sets/query_parser_eval_100.csv` with strict format
 2. **Entity Evaluation:** Gold entity spans were not in benchmark CSV; formally marked `NOT EVALUATED - NO GOLD ENTITY LABELS`.
 3. **Inference Latency:** GPU neural latency logged as `NOT MEASURED`; neural CPU latency was unmeasured.
 4. **Stage B Status:** Stage B generative fine-tuning remains deferred.
+5. **Bengali Coverage:** No Bengali LoRA training or Bengali LoRA evaluation has been completed.
 
 ---
 

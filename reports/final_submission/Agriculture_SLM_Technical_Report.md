@@ -1,6 +1,6 @@
 # Offline Multilingual Agriculture Assistant Using Small Language Models (SLMs)
 
-**Candidate Submission:** AI Engineer Trainee Pre-Interview Assignment | **Date:** December 2026 | **Verified Suite:** 120/120 Tests Passed (`.venv`, Python 3.12.5)  
+**Candidate Submission:** AI Engineer Trainee Pre-Interview Assignment | **Date:** December 2026 | **Verified Suite:** 150/150 Tests Passed (`.venv`, Python 3.12.5)  
 **Evaluation Status:** Task 1: Pass with Limitations | Task 2: Pass with Limitations | Stage B: Deferred / Not Ready
 
 ---
@@ -70,7 +70,7 @@ Evaluated on the curated `query_parser_eval_100.csv` benchmark (`1` duplicate ex
 ![Figure 5: Task 1 Query Understanding Three-Way Comparison](../figures/fig05_task1_model_comparison.png)
 *Figure 5. Three-way performance comparison on the curated 100-query Roman-script benchmark. Source: `evaluation/results/phase7_8_2/three_way_comparison_summary.json`.*
 
-**Evaluation Caveats:** This benchmark is curated and `100%` Roman-script (`88` English, `4` Hindi, `7` Mixed, `1` Unknown); it does not establish independent real-world or native-script accuracy. In `scripts/test_inference_smoke.py`, the adapter produced valid JSON in `3/3` cases but matched all expected fields in only `1/3` cases (Marathi and Hindi category/entity predictions did not match expectations). Gold `specific_entity` labels were absent (`NOT EVALUATED`), and `7B–14B` baselines were not run.
+**Evaluation Caveats:** This benchmark is curated and `100%` Roman-script (`88` English, `4` Hindi, `7` Mixed, `1` Unknown); it does not establish independent real-world or native-script accuracy. In `scripts/test_inference_smoke.py`, the adapter produced valid JSON in `3/3` cases and required structure in `3/3`, but matched all expected fields in only `1/3` cases (**`FAIL`**; Marathi and Hindi category/entity predictions did not match expectations). Gold `specific_entity` labels were absent (`NOT EVALUATED`), `7B–14B` baselines were not run, and no Bengali LoRA training or evaluation has been completed.
 
 ---
 
@@ -97,4 +97,4 @@ Profiled over `100` iterations of all `25` queries (`N = 2,500` measurements aft
 ### 4.4 Limitations, Conclusion, and Future Work
 **Key Limitations:** (1) Native-script evaluation coverage is limited (`0.16%` native SFT v2 data; `0` native parser benchmark items); (2) `7B–14B` open-instruct baselines were not evaluated; (3) Stage B Task 2 generative fine-tuning is **deferred** due to insufficient SFT data; (4) RAG corpus covers `4` crops with English-only Tomato POPs; (5) UI is CLI-only (`app/` is an `__init__.py` stub).
 
-**Conclusion & Future Improvements:** The system demonstrates a reproducible, fully offline architecture combining a LoRA-adapted `0.5B` query parser (`+18.73` macro-F1 over rule baseline on Romanized queries) with a fast (`3.00 ms` CPU), source-grounded, safety-gated agricultural RAG pipeline (`120/120` tests passing). Future work will expand native-script training/benchmark datasets, evaluate `7B–14B` baselines, prepare Stage B generative data, benchmark neural inference latency, and integrate statutory CIBRC pesticide gazette synchronization.
+**Conclusion & Future Improvements:** The system demonstrates a reproducible, fully offline architecture combining a LoRA-adapted `0.5B` query parser (`+18.73` macro-F1 over rule baseline on Romanized queries) with a fast (`3.00 ms` CPU), source-grounded, safety-gated agricultural RAG pipeline (`150/150` tests passing). A Bengali prototype extension achieved `24/24` script, `20/24` strict `bn`, `24/24` crop, `22/24` category, `18/24` entity, `3/3` synthetic fixture retrieval, `2/2` abstention/routing, and `5/5` safety refusals, but **no verified and licensed Bengali corpus is available** (production Bengali RAG ingestion **NOT APPROVED**). Future work will expand native-script training/benchmark datasets, evaluate `7B–14B` baselines, prepare Stage B generative data, benchmark neural inference latency, and integrate statutory CIBRC pesticide gazette synchronization.
